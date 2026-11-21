@@ -1,0 +1,185 @@
+- generic [active] [ref=f8e1]:
+  - generic [ref=f8e3]:
+    - link "Skip to content" [ref=f8e4] [cursor=pointer]:
+      - /url: "#astryx-app-shell-main"
+    - generic [ref=f8e6]:
+      - banner [ref=f8e7]:
+        - navigation "Kernel" [ref=f8e10]:
+          - generic [ref=f8e11]:
+            - link "kernel" [ref=f8e13] [cursor=pointer]:
+              - /url: /
+            - generic [ref=f8e21]:
+              - link "Home" [ref=f8e22] [cursor=pointer]:
+                - /url: /
+              - link "Explore" [ref=f8e23] [cursor=pointer]:
+                - /url: /explore
+              - link "Tags" [ref=f8e24] [cursor=pointer]:
+                - /url: /tags
+              - link "Discussions" [ref=f8e25] [cursor=pointer]:
+                - /url: /explore#discussions
+          - generic [ref=f8e26]:
+            - button "Search articles, tags, people ⌘K" [ref=f8e27] [cursor=pointer]:
+              - generic [ref=f8e28]:
+                - generic [ref=f8e33]: Search articles, tags, people
+                - img "⌘K" [ref=f8e35]:
+                  - generic [aria-hidden] [ref=f8e36]: ⌘K
+              - status
+            - button "Notifications, 3 unread" [ref=f8e38] [cursor=pointer]:
+              - status
+            - button "Switch to dark mode" [ref=f8e44] [cursor=pointer]:
+              - status
+            - button "Sign in" [ref=f8e50] [cursor=pointer]:
+              - status
+            - button "Get started" [ref=f8e54] [cursor=pointer]:
+              - status
+      - generic [ref=f8e57]:
+        - navigation "Kernel sections" [ref=f8e59]:
+          - generic [ref=f8e60]:
+            - group "Feed" [ref=f8e61]:
+              - generic [ref=f8e65]:
+                - link "Home feed" [ref=f8e67] [cursor=pointer]:
+                  - /url: /
+                - link "Following 2" [ref=f8e73] [cursor=pointer]:
+                  - /url: /?tab=following
+                  - generic [ref=f8e79]: Following
+                  - generic "2" [ref=f8e81]
+                - link "Popular articles" [ref=f8e84] [cursor=pointer]:
+                  - /url: /?tab=trending
+                - link "Bookmarks" [ref=f8e89] [cursor=pointer]:
+                  - /url: /?tab=bookmarks
+                - link "Reading history" [ref=f8e94] [cursor=pointer]:
+                  - /url: /?tab=history
+            - group "Discover" [ref=f8e100]:
+              - generic [ref=f8e104]:
+                - link "Explore topics" [ref=f8e106] [cursor=pointer]:
+                  - /url: /explore
+                - link "Discussions" [ref=f8e112] [cursor=pointer]:
+                  - /url: /explore#discussions
+                - link "All tags" [ref=f8e118] [cursor=pointer]:
+                  - /url: /tags
+            - group "Popular tags" [ref=f8e123]:
+              - generic [ref=f8e127]:
+                - link "#typescript 2.4k" [ref=f8e129] [cursor=pointer]:
+                  - /url: /explore?tag=typescript
+                  - generic [ref=f8e130]: "#typescript"
+                  - generic [ref=f8e131]: 2.4k
+                - link "#postgres 1.8k" [ref=f8e134] [cursor=pointer]:
+                  - /url: /explore?tag=postgres
+                  - generic [ref=f8e135]: "#postgres"
+                  - generic [ref=f8e136]: 1.8k
+                - link "#rust 1.3k" [ref=f8e139] [cursor=pointer]:
+                  - /url: /explore?tag=rust
+                  - generic [ref=f8e140]: "#rust"
+                  - generic [ref=f8e141]: 1.3k
+                - link "#css 980" [ref=f8e144] [cursor=pointer]:
+                  - /url: /explore?tag=css
+                  - generic [ref=f8e145]: "#css"
+                  - generic [ref=f8e146]: "980"
+                - link "#career 870" [ref=f8e149] [cursor=pointer]:
+                  - /url: /explore?tag=career
+                  - generic [ref=f8e150]: "#career"
+                  - generic [ref=f8e151]: "870"
+          - generic [ref=f8e153]:
+            - generic [ref=f8e154]:
+              - separator [ref=f8e155]
+              - generic [ref=f8e157]: Community-owned
+              - generic [ref=f8e158]: No growth team, no engagement tricks. Funded by the developers who read it.
+            - button "Collapse sidebar" [ref=f8e160] [cursor=pointer]:
+              - status
+        - main [ref=f8e169]:
+          - generic [ref=f8e174]:
+            - generic [ref=f8e175]:
+              - generic [ref=f8e176]:
+                - img "Priya Raman" [ref=f8e178]
+                - generic [ref=f8e181]:
+                  - generic [ref=f8e182]:
+                    - heading "Priya Raman" [level=1] [ref=f8e183]
+                    - generic "@priyar" [ref=f8e184]
+                    - generic [ref=f8e186]: 9.4k followers
+                  - generic [ref=f8e187]: Database engineer, Fathom
+                  - generic [ref=f8e188]:
+                    - generic [ref=f8e189]: Bengaluru, India
+                    - generic [ref=f8e194]: Joined Nov 2020
+                - button "Follow" [ref=f8e199] [cursor=pointer]:
+                  - status
+              - generic [ref=f8e202]: Database engineer at Fathom. Three hundred code reviews, one strong opinion on naming. Postgres apologist.
+              - generic [ref=f8e203]:
+                - link "priyaraman" [ref=f8e205] [cursor=pointer]:
+                  - /url: https://github.com/priyaraman
+                - link "priyar.dev" [ref=f8e212] [cursor=pointer]:
+                  - /url: https://priyar.dev
+            - generic [ref=f8e219]:
+              - generic [ref=f8e220]:
+                - generic [ref=f8e221]: "1"
+                - generic [ref=f8e222]: Articles
+              - generic [ref=f8e223]:
+                - generic [ref=f8e224]: 9.4k
+                - generic [ref=f8e225]: Followers
+              - generic [ref=f8e226]:
+                - generic [ref=f8e227]: "142"
+                - generic [ref=f8e228]: Following
+              - generic [ref=f8e229]:
+                - generic [ref=f8e230]: 1.5k
+                - generic [ref=f8e231]: Reactions
+            - generic [ref=f8e232]:
+              - generic [ref=f8e233]:
+                - generic [ref=f8e234]:
+                  - generic [ref=f8e235]: Contribution activity
+                  - generic [ref=f8e236]: Articles, comments, and reviews over the last 12 weeks.
+                - generic "79 contributions" [ref=f8e237]
+              - generic [ref=f8e239]:
+                - generic [ref=f8e240]: Sep 1
+                - generic [ref=f8e243]: Sep 8
+                - generic [ref=f8e246]: Sep 15
+                - generic [ref=f8e249]: Sep 22
+                - generic [ref=f8e252]: Sep 29
+                - generic [ref=f8e255]: Oct 6
+                - generic [ref=f8e258]: Oct 13
+                - generic [ref=f8e261]: Oct 20
+                - generic [ref=f8e264]: Oct 27
+                - generic [ref=f8e267]: Nov 3
+                - generic [ref=f8e270]: Nov 10
+                - generic [ref=f8e273]: Nov 17
+            - separator [ref=f8e276]
+            - navigation "Profile sections" [ref=f8e278]:
+              - generic [ref=f8e279]:
+                - button "Articles (1)" [ref=f8e280] [cursor=pointer]
+                - button "Bookmarks" [ref=f8e283] [cursor=pointer]
+                - button "About" [ref=f8e286] [cursor=pointer]
+            - article [ref=f8e290]:
+              - generic [ref=f8e291]:
+                - generic [ref=f8e292]:
+                  - generic [ref=f8e293]:
+                    - generic [ref=f8e294]:
+                      - img "Priya Raman" [ref=f8e295]
+                      - link "Priya Raman" [ref=f8e298] [cursor=pointer]:
+                        - /url: /profile/priyar
+                    - generic [ref=f8e300]: ·
+                    - generic [ref=f8e301]: Nov 13
+                    - generic [ref=f8e302]: ·
+                    - generic [ref=f8e303]: 10 min read
+                  - heading [level=3] [ref=f8e304]:
+                    - link "What 300 code reviews taught me about naming" [ref=f8e305] [cursor=pointer]:
+                      - /url: /post/what-three-hundred-code-reviews-taught-me-about-naming
+                  - generic [ref=f8e307]: The best names are not clever. They are the ones a tired reviewer can predict.
+                  - generic [ref=f8e308]:
+                    - link "#career" [ref=f8e309] [cursor=pointer]:
+                      - /url: /explore?tag=career
+                    - link "#code-review" [ref=f8e311] [cursor=pointer]:
+                      - /url: /explore?tag=code-review
+                    - link "#craft" [ref=f8e313] [cursor=pointer]:
+                      - /url: /explore?tag=craft
+                  - generic [ref=f8e315]:
+                    - generic [ref=f8e316]:
+                      - button "Like" [ref=f8e317] [cursor=pointer]:
+                        - status
+                      - generic [ref=f8e322]: 1.5k
+                    - link "187" [ref=f8e323] [cursor=pointer]:
+                      - /url: /post/what-three-hundred-code-reviews-taught-me-about-naming#comments
+                    - button "Bookmark" [ref=f8e329] [cursor=pointer]:
+                      - status
+                - link [ref=f8e334] [cursor=pointer]:
+                  - /url: /post/what-three-hundred-code-reviews-taught-me-about-naming
+                  - img "Close-up of annotated code on a reviewer's screen" [ref=f8e336]
+  - button "Open Next.js Dev Tools" [ref=f8e342] [cursor=pointer]
+  - alert [ref=f8e346]

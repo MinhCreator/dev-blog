@@ -1,0 +1,5 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - navigation [ref=e4]
+    - main [ref=e5]
+  - button "Open Next.js Dev Tools" [ref=e15] [cursor=pointer]

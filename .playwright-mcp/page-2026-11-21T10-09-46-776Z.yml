@@ -1,0 +1,167 @@
+- generic [active] [ref=f10e1]:
+  - generic [ref=f10e2]:
+    - generic [ref=f10e3]:
+      - link "Skip to content" [ref=f10e4] [cursor=pointer]:
+        - /url: "#astryx-app-shell-main"
+      - generic [ref=f10e6]:
+        - banner [ref=f10e7]:
+          - navigation "Kernel" [ref=f10e10]:
+            - link "kernel" [ref=f10e12] [cursor=pointer]:
+              - /url: /
+            - generic [ref=f10e20]:
+              - button "Search" [ref=f10e21] [cursor=pointer]:
+                - status
+              - button "Notifications, 3 unread" [ref=f10e28] [cursor=pointer]:
+                - status
+              - button "Switch to dark mode" [ref=f10e34] [cursor=pointer]:
+                - status
+              - button "Get started" [ref=f10e40] [cursor=pointer]:
+                - status
+              - button "Open navigation" [ref=f10e43] [cursor=pointer]:
+                - status
+        - main [ref=f10e51]:
+          - generic [ref=f10e54]:
+            - group "Content" [ref=f10e56]:
+              - generic [ref=f10e57]:
+                - generic [ref=f10e58]:
+                  - generic [ref=f10e59]:
+                    - link "#postgres" [ref=f10e60] [cursor=pointer]:
+                      - /url: /explore?tag=postgres
+                    - link "#databases" [ref=f10e62] [cursor=pointer]:
+                      - /url: /explore?tag=databases
+                    - link "#backend" [ref=f10e64] [cursor=pointer]:
+                      - /url: /explore?tag=backend
+                  - heading "Postgres is a queue if you squint" [level=1] [ref=f10e66]
+                  - generic [ref=f10e67]: SKIP LOCKED, advisory locks, and the operational shape of a queue you already know how to back up.
+                  - separator [ref=f10e68]
+                  - generic [ref=f10e70]:
+                    - img "Ines Wald" [ref=f10e71]
+                    - generic [ref=f10e74]:
+                      - link "Ines Wald" [ref=f10e75] [cursor=pointer]:
+                        - /url: /profile/ines
+                      - generic [ref=f10e77]: Independent systems developer
+                    - generic [ref=f10e78]: ·
+                    - generic [ref=f10e79]: Nov 18
+                    - generic [ref=f10e80]: ·
+                    - generic [ref=f10e81]: 11 min read
+                - img "Rows of ordered data resembling a message queue" [ref=f10e84]
+                - document [ref=f10e86]:
+                  - paragraph [ref=f10e87]:
+                    - text: "Every few months someone asks whether they need Kafka. Sometimes the honest answer is no: you need a table, an index, and a better understanding of"
+                    - code [ref=f10e88]: SKIP LOCKED
+                    - text: .
+                  - generic [ref=f10e89]:
+                    - heading "The shape" [level=3] [ref=f10e90]
+                    - button "Copy link to The shape" [ref=f10e92] [cursor=pointer]:
+                      - generic [aria-hidden] [ref=f10e95]: "#"
+                      - status
+                  - generic [ref=f10e97]:
+                    - generic [ref=f10e98]:
+                      - generic: sql
+                      - button "Copy code" [ref=f10e100] [cursor=pointer]:
+                        - status
+                    - group "sql" [ref=f10e107]:
+                      - code [ref=f10e109]:
+                        - generic [ref=f10e110]: SELECT id, payload
+                        - generic [ref=f10e112]: FROM jobs
+                        - generic [ref=f10e114]: WHERE run_at <= now()
+                        - generic [ref=f10e116]: AND status = 'pending'
+                        - generic [ref=f10e118]: ORDER BY run_at
+                        - generic [ref=f10e120]: LIMIT 10
+                        - generic [ref=f10e122]: FOR UPDATE SKIP LOCKED;
+                  - paragraph [ref=f10e124]:
+                    - text: Two workers can run that at the same time without blocking each other. Claim the rows in the same transaction, flip them to
+                    - code [ref=f10e125]: running
+                    - text: ", commit. That is a queue."
+                  - generic [ref=f10e126]:
+                    - heading "Where it stops being a queue" [level=3] [ref=f10e127]
+                    - button "Copy link to Where it stops being a queue" [ref=f10e129] [cursor=pointer]:
+                      - generic [aria-hidden] [ref=f10e132]: "#"
+                      - status
+                  - paragraph [ref=f10e133]: It stops when the consumer needs replay, retention measured in days, or fan-out to independent teams. It also stops when the polling interval is not the bottleneck but the vacuum is.
+                  - paragraph [ref=f10e134]:
+                    - text: We run this at about 2,000 jobs a second on a single primary. The thing that needed tuning was not the SQL. It was the partial index on
+                    - code [ref=f10e135]: pending
+                    - text: ", and how often we were updating the status column."
+                - generic [ref=f10e137]:
+                  - generic [ref=f10e138]:
+                    - button "Like" [ref=f10e139] [cursor=pointer]:
+                      - status
+                    - generic [ref=f10e144]: 1.2k likes
+                  - generic [ref=f10e145]:
+                    - button "Bookmark" [ref=f10e146] [cursor=pointer]:
+                      - status
+                    - generic [ref=f10e151]: Save
+                  - generic [ref=f10e152]:
+                    - button "Share" [ref=f10e153] [cursor=pointer]:
+                      - status
+                    - button "Copy link" [ref=f10e162] [cursor=pointer]:
+                      - status
+                - generic [ref=f10e169]:
+                  - generic [ref=f10e170]:
+                    - generic [ref=f10e171]:
+                      - img "Ines Wald" [ref=f10e172]
+                      - generic:
+                        - link "Ines Wald":
+                          - /url: /profile/ines
+                        - generic: Independent systems developer
+                    - generic [ref=f10e175]:
+                      - button "Follow" [ref=f10e176] [cursor=pointer]:
+                        - status
+                      - link "Message" [ref=f10e179] [cursor=pointer]:
+                        - /url: /profile/ines
+                        - status
+                  - separator [ref=f10e185]
+                  - generic [ref=f10e187]: Independent. I take one systems contract at a time and publish everything I learn. Postgres, queues, and the case for boring technology.
+                - generic [ref=f10e189]:
+                  - generic [ref=f10e190]:
+                    - heading "Discussion (143)" [level=2] [ref=f10e191]
+                    - generic [ref=f10e192]: Showing 0 top comments
+                  - generic [ref=f10e193]:
+                    - generic [ref=f10e194]:
+                      - generic [ref=f10e195] [cursor=pointer]: Add to the discussion
+                      - textbox "Add to the discussion" [ref=f10e198]:
+                        - /placeholder: Share what you think, ask a question, or add context from your own work…
+                    - generic [ref=f10e199]:
+                      - generic [ref=f10e200]: Be kind. Kernel is a community, not a comment section.
+                      - button "Post comment" [disabled] [ref=f10e201]:
+                        - status
+                  - separator [ref=f10e207]
+                  - generic [ref=f10e209]: No comments yet. Be the first to respond.
+            - complementary "Article rail" [ref=f10e210]:
+              - generic [ref=f10e211]:
+                - generic [ref=f10e212]:
+                  - generic [ref=f10e213]: On this page
+                  - navigation "Table of contents" [ref=f10e214]:
+                    - list [ref=f10e215]:
+                      - listitem [ref=f10e216]:
+                        - link "The shape" [ref=f10e217] [cursor=pointer]:
+                          - /url: "#kernel-post--the-shape"
+                      - listitem [ref=f10e219]:
+                        - link "Where it stops being a queue" [ref=f10e220] [cursor=pointer]:
+                          - /url: "#kernel-post--where-it-stops-being-a-queue"
+                - separator [ref=f10e223]
+                - heading "Related reading" [level=3] [ref=f10e226]
+                - separator [ref=f10e227]
+                - heading "More from Ines Wald" [level=3] [ref=f10e230]
+    - navigation "Primary, mobile" [ref=f10e231]:
+      - generic [ref=f10e232]:
+        - link "Home" [ref=f10e233] [cursor=pointer]:
+          - /url: /
+        - link "Explore" [ref=f10e238] [cursor=pointer]:
+          - /url: /explore
+        - button "Search" [ref=f10e243] [cursor=pointer]
+        - link "Write" [ref=f10e248] [cursor=pointer]:
+          - /url: /write
+        - link "Sign in" [ref=f10e252] [cursor=pointer]:
+          - /url: /?tab=history
+  - generic [ref=f10e261] [cursor=pointer]:
+    - button "Open Next.js Dev Tools" [ref=f10e262]
+    - generic [ref=f10e266]:
+      - button "Open issues overlay" [ref=f10e267]:
+        - generic [ref=f10e268]:
+          - generic [aria-hidden] [ref=f10e269]: "0"
+          - generic [ref=f10e270]: "1"
+        - generic [ref=f10e271]: Insight
+      - button "Collapse issues badge" [ref=f10e272]
+  - alert [ref=f10e275]

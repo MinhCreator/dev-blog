@@ -1,0 +1,442 @@
+- generic [active] [ref=f9e1]:
+  - generic [ref=f9e2]:
+    - generic [ref=f9e3]:
+      - link "Skip to content" [ref=f9e4] [cursor=pointer]:
+        - /url: "#astryx-app-shell-main"
+      - generic [ref=f9e6]:
+        - banner [ref=f9e7]:
+          - navigation "Kernel" [ref=f9e10]:
+            - link "kernel" [ref=f9e13] [cursor=pointer]:
+              - /url: /
+            - generic [ref=f9e21]:
+              - button "Search" [ref=f9e22] [cursor=pointer]:
+                - status
+              - button "Notifications, 3 unread" [ref=f9e29] [cursor=pointer]:
+                - status
+              - button "Switch to dark mode" [ref=f9e35] [cursor=pointer]:
+                - status
+              - button "Get started" [ref=f9e41] [cursor=pointer]:
+                - status
+        - main [ref=f9e47]:
+          - generic [ref=f9e50]:
+            - generic [ref=f9e53]:
+              - generic [ref=f9e56]:
+                - heading "Good to see you, developer" [level=1] [ref=f9e57]
+                - generic [ref=f9e58]: "Kernel is where 12,000 developers publish what they learn: the migration that worked, the bug that taught them something, and the tool they cannot live without. Read, write, and argue kindly."
+                - generic [ref=f9e59]:
+                  - generic [ref=f9e60]: 12,480 developers
+                  - generic [ref=f9e61]: 2,304 articles published
+                  - generic [ref=f9e62]: Open to everyone, funded by readers
+              - generic [ref=f9e65]:
+                - generic [ref=f9e66]: Featured article
+                - article [ref=f9e72]:
+                  - generic [ref=f9e73]:
+                    - link [ref=f9e74] [cursor=pointer]:
+                      - /url: /post/the-quiet-architecture
+                      - img "Abstract network of connected nodes in indigo tones" [ref=f9e75]
+                    - generic [ref=f9e76]:
+                      - generic [ref=f9e77]:
+                        - generic "Editor's pick" [ref=f9e78]
+                        - link "#systems" [ref=f9e79] [cursor=pointer]:
+                          - /url: /explore?tag=systems
+                        - link "#typescript" [ref=f9e82] [cursor=pointer]:
+                          - /url: /explore?tag=typescript
+                      - heading [level=2] [ref=f9e85]:
+                        - 'link "The quiet architecture: rebuilding our sync engine while it kept running" [ref=f9e86] [cursor=pointer]':
+                          - /url: /post/the-quiet-architecture
+                      - generic [ref=f9e88]: We moved four million documents a day onto a new consistency model without a maintenance window. The hard part was never the database.
+                      - separator [ref=f9e89]
+                      - generic [ref=f9e91]:
+                        - generic [ref=f9e92]:
+                          - img "Mara Chen" [ref=f9e93]
+                          - generic: Mara Chen
+                          - generic [ref=f9e96]: Nov 20 · 18 min
+                        - generic [ref=f9e97]:
+                          - generic [ref=f9e98]: ♥ 842
+                          - generic [ref=f9e99]: 96 comments
+              - generic [ref=f9e102]:
+                - navigation "Feed filters" [ref=f9e103]:
+                  - generic [ref=f9e104]:
+                    - button "For you" [ref=f9e105] [cursor=pointer]
+                    - button "Following" [ref=f9e108] [cursor=pointer]
+                    - button "Latest" [ref=f9e111] [cursor=pointer]
+                    - button "Trending" [ref=f9e114] [cursor=pointer]
+                - generic [ref=f9e117]:
+                  - article [ref=f9e118]:
+                    - generic [ref=f9e120]:
+                      - generic [ref=f9e121]:
+                        - generic [ref=f9e122]:
+                          - img "Tomás Ferreira" [ref=f9e123]
+                          - link "Tomás Ferreira" [ref=f9e126] [cursor=pointer]:
+                            - /url: /profile/tomasf
+                        - generic [ref=f9e128]: ·
+                        - generic [ref=f9e129]: Nov 19
+                        - generic [ref=f9e130]: ·
+                        - generic [ref=f9e131]: 9 min read
+                        - generic "Staff pick" [ref=f9e132]
+                      - heading [level=3] [ref=f9e134]:
+                        - link "The case against one giant useEffect" [ref=f9e135] [cursor=pointer]:
+                          - /url: /post/the-case-against-one-giant-useeffect
+                      - generic [ref=f9e137]: A single effect that watches everything is not a data flow. It is a suspense novel with an unpredictable ending.
+                      - generic [ref=f9e138]:
+                        - link "#react" [ref=f9e139] [cursor=pointer]:
+                          - /url: /explore?tag=react
+                        - link "#typescript" [ref=f9e141] [cursor=pointer]:
+                          - /url: /explore?tag=typescript
+                        - link "#frontend" [ref=f9e143] [cursor=pointer]:
+                          - /url: /explore?tag=frontend
+                      - generic [ref=f9e145]:
+                        - generic [ref=f9e146]:
+                          - button "Like" [ref=f9e147] [cursor=pointer]:
+                            - status
+                          - generic [ref=f9e152]: "615"
+                        - link "74" [ref=f9e153] [cursor=pointer]:
+                          - /url: /post/the-case-against-one-giant-useeffect#comments
+                        - button "Bookmark" [ref=f9e159] [cursor=pointer]:
+                          - status
+                  - article [ref=f9e164]:
+                    - generic [ref=f9e166]:
+                      - generic [ref=f9e167]:
+                        - generic [ref=f9e168]:
+                          - img "Dev Okafor" [ref=f9e169]
+                          - link "Dev Okafor" [ref=f9e172] [cursor=pointer]:
+                            - /url: /profile/dev_okafor
+                        - generic [ref=f9e174]: ·
+                        - generic [ref=f9e175]: Nov 18
+                        - generic [ref=f9e176]: ·
+                        - generic [ref=f9e177]: 12 min read
+                        - generic "Staff pick" [ref=f9e178]
+                      - heading [level=3] [ref=f9e180]:
+                        - link "We deleted 41,000 lines of Terraform. Here's what broke." [ref=f9e181] [cursor=pointer]:
+                          - /url: /post/we-deleted-forty-one-thousand-lines-of-terraform
+                      - generic [ref=f9e183]: "A migration story with a body count: nine environments, four providers, and one module that turned out to be load-bearing."
+                      - generic [ref=f9e184]:
+                        - link "#devops" [ref=f9e185] [cursor=pointer]:
+                          - /url: /explore?tag=devops
+                        - link "#terraform" [ref=f9e187] [cursor=pointer]:
+                          - /url: /explore?tag=terraform
+                        - link "#platform" [ref=f9e189] [cursor=pointer]:
+                          - /url: /explore?tag=platform
+                      - generic [ref=f9e191]:
+                        - generic [ref=f9e192]:
+                          - button "Like" [ref=f9e193] [cursor=pointer]:
+                            - status
+                          - generic [ref=f9e198]: "498"
+                        - link "58" [ref=f9e199] [cursor=pointer]:
+                          - /url: /post/we-deleted-forty-one-thousand-lines-of-terraform#comments
+                        - button "Bookmark" [ref=f9e205] [cursor=pointer]:
+                          - status
+                  - article [ref=f9e210]:
+                    - generic [ref=f9e212]:
+                      - generic [ref=f9e213]:
+                        - generic [ref=f9e214]:
+                          - img "Ines Wald" [ref=f9e215]
+                          - link "Ines Wald" [ref=f9e218] [cursor=pointer]:
+                            - /url: /profile/ines
+                        - generic [ref=f9e220]: ·
+                        - generic [ref=f9e221]: Nov 18
+                        - generic [ref=f9e222]: ·
+                        - generic [ref=f9e223]: 11 min read
+                      - heading [level=3] [ref=f9e224]:
+                        - link "Postgres is a queue if you squint" [ref=f9e225] [cursor=pointer]:
+                          - /url: /post/postgres-is-a-queue-if-you-squint
+                      - generic [ref=f9e227]: SKIP LOCKED, advisory locks, and the operational shape of a queue you already know how to back up.
+                      - generic [ref=f9e228]:
+                        - link "#postgres" [ref=f9e229] [cursor=pointer]:
+                          - /url: /explore?tag=postgres
+                        - link "#databases" [ref=f9e231] [cursor=pointer]:
+                          - /url: /explore?tag=databases
+                        - link "#backend" [ref=f9e233] [cursor=pointer]:
+                          - /url: /explore?tag=backend
+                      - generic [ref=f9e235]:
+                        - generic [ref=f9e236]:
+                          - button "Like" [ref=f9e237] [cursor=pointer]:
+                            - status
+                          - generic [ref=f9e242]: 1.2k
+                        - link "143" [ref=f9e243] [cursor=pointer]:
+                          - /url: /post/postgres-is-a-queue-if-you-squint#comments
+                        - button "Bookmark" [ref=f9e249] [cursor=pointer]:
+                          - status
+                  - article [ref=f9e254]:
+                    - generic [ref=f9e256]:
+                      - generic [ref=f9e257]:
+                        - generic [ref=f9e258]:
+                          - img "Mara Chen" [ref=f9e259]
+                          - link "Mara Chen" [ref=f9e262] [cursor=pointer]:
+                            - /url: /profile/marachen
+                        - generic [ref=f9e264]: ·
+                        - generic [ref=f9e265]: Nov 17
+                        - generic [ref=f9e266]: ·
+                        - generic [ref=f9e267]: 14 min read
+                      - heading [level=3] [ref=f9e268]:
+                        - link "A field guide to debugging memory leaks in Node" [ref=f9e269] [cursor=pointer]:
+                          - /url: /post/a-field-guide-to-debugging-memory-leaks-in-node
+                      - generic [ref=f9e271]: Heap snapshots are not a magic trick. A repeatable loop beats a clever hypothesis every time.
+                      - generic [ref=f9e272]:
+                        - link "#node" [ref=f9e273] [cursor=pointer]:
+                          - /url: /explore?tag=node
+                        - link "#performance" [ref=f9e275] [cursor=pointer]:
+                          - /url: /explore?tag=performance
+                        - link "#debugging" [ref=f9e277] [cursor=pointer]:
+                          - /url: /explore?tag=debugging
+                      - generic [ref=f9e279]:
+                        - generic [ref=f9e280]:
+                          - button "Like" [ref=f9e281] [cursor=pointer]:
+                            - status
+                          - generic [ref=f9e286]: "377"
+                        - link "41" [ref=f9e287] [cursor=pointer]:
+                          - /url: /post/a-field-guide-to-debugging-memory-leaks-in-node#comments
+                        - button "Bookmark" [ref=f9e293] [cursor=pointer]:
+                          - status
+                  - article [ref=f9e298]:
+                    - generic [ref=f9e300]:
+                      - generic [ref=f9e301]:
+                        - generic [ref=f9e302]:
+                          - img "Jonah Weiss" [ref=f9e303]
+                          - link "Jonah Weiss" [ref=f9e306] [cursor=pointer]:
+                            - /url: /profile/jonahw
+                        - generic [ref=f9e308]: ·
+                        - generic [ref=f9e309]: Nov 16
+                        - generic [ref=f9e310]: ·
+                        - generic [ref=f9e311]: 8 min read
+                      - heading [level=3] [ref=f9e312]:
+                        - link "Designing an API your future self won't curse" [ref=f9e313] [cursor=pointer]:
+                          - /url: /post/designing-an-api-your-future-self-wont-curse
+                      - generic [ref=f9e315]: Versioning is a promise, pagination is a contract, and every nullable field is a tiny decision you will revisit.
+                      - generic [ref=f9e316]:
+                        - link "#api" [ref=f9e317] [cursor=pointer]:
+                          - /url: /explore?tag=api
+                        - link "#architecture" [ref=f9e319] [cursor=pointer]:
+                          - /url: /explore?tag=architecture
+                        - link "#career" [ref=f9e321] [cursor=pointer]:
+                          - /url: /explore?tag=career
+                      - generic [ref=f9e323]:
+                        - generic [ref=f9e324]:
+                          - button "Like" [ref=f9e325] [cursor=pointer]:
+                            - status
+                          - generic [ref=f9e330]: "289"
+                        - link "33" [ref=f9e331] [cursor=pointer]:
+                          - /url: /post/designing-an-api-your-future-self-wont-curse#comments
+                        - button "Bookmark" [ref=f9e337] [cursor=pointer]:
+                          - status
+                  - article [ref=f9e342]:
+                    - generic [ref=f9e344]:
+                      - generic [ref=f9e345]:
+                        - generic [ref=f9e346]:
+                          - img "Dev Okafor" [ref=f9e347]
+                          - link "Dev Okafor" [ref=f9e350] [cursor=pointer]:
+                            - /url: /profile/dev_okafor
+                        - generic [ref=f9e352]: ·
+                        - generic [ref=f9e353]: Nov 15
+                        - generic [ref=f9e354]: ·
+                        - generic [ref=f9e355]: 7 min read
+                      - heading [level=3] [ref=f9e356]:
+                        - link "Our build got 4× faster when we stopped caching" [ref=f9e357] [cursor=pointer]:
+                          - /url: /post/our-build-got-four-times-faster-when-we-stopped-caching
+                      - generic [ref=f9e359]: The cache was correct, warm, and hiding the actual cost of our dependency graph.
+                      - generic [ref=f9e360]:
+                        - link "#build" [ref=f9e361] [cursor=pointer]:
+                          - /url: /explore?tag=build
+                        - link "#rust" [ref=f9e363] [cursor=pointer]:
+                          - /url: /explore?tag=rust
+                        - link "#performance" [ref=f9e365] [cursor=pointer]:
+                          - /url: /explore?tag=performance
+                      - generic [ref=f9e367]:
+                        - generic [ref=f9e368]:
+                          - button "Like" [ref=f9e369] [cursor=pointer]:
+                            - status
+                          - generic [ref=f9e374]: "734"
+                        - link "89" [ref=f9e375] [cursor=pointer]:
+                          - /url: /post/our-build-got-four-times-faster-when-we-stopped-caching#comments
+                        - button "Bookmark" [ref=f9e381] [cursor=pointer]:
+                          - status
+                - navigation "Feed pagination" [ref=f9e387]:
+                  - generic [ref=f9e388]:
+                    - button "Go to previous page" [disabled] [ref=f9e389]:
+                      - status
+                    - button "Go to page 1" [ref=f9e395] [cursor=pointer]:
+                      - generic [ref=f9e396]: "1"
+                      - status
+                    - button "Go to page 2" [ref=f9e398] [cursor=pointer]:
+                      - generic [ref=f9e399]: "2"
+                      - status
+                    - button "Go to next page" [ref=f9e401] [cursor=pointer]:
+                      - status
+              - generic [ref=f9e409]:
+                - separator [ref=f9e410]
+                - link "Looking for something specific? Explore every article, tag, and discussion on Kernel." [ref=f9e416] [cursor=pointer]:
+                  - /url: /explore
+            - complementary "Community rail" [ref=f9e418]:
+              - generic [ref=f9e419]:
+                - generic [ref=f9e420]:
+                  - generic [ref=f9e421]: Trending topics
+                  - generic [ref=f9e430]:
+                    - generic [ref=f9e431]:
+                      - generic [ref=f9e432]:
+                        - generic [ref=f9e433]: "01"
+                        - link "#typescript" [ref=f9e434] [cursor=pointer]:
+                          - /url: /explore?tag=typescript
+                      - generic [ref=f9e437]:
+                        - generic [ref=f9e438]: 2.4k
+                        - generic [ref=f9e439]: +18%
+                    - generic [ref=f9e440]:
+                      - generic [ref=f9e441]:
+                        - generic [ref=f9e442]: "02"
+                        - link "#postgres" [ref=f9e443] [cursor=pointer]:
+                          - /url: /explore?tag=postgres
+                      - generic [ref=f9e446]:
+                        - generic [ref=f9e447]: 1.8k
+                        - generic [ref=f9e448]: +9%
+                    - generic [ref=f9e449]:
+                      - generic [ref=f9e450]:
+                        - generic [ref=f9e451]: "03"
+                        - link "#rust" [ref=f9e452] [cursor=pointer]:
+                          - /url: /explore?tag=rust
+                      - generic [ref=f9e455]:
+                        - generic [ref=f9e456]: 1.3k
+                        - generic [ref=f9e457]: +31%
+                    - generic [ref=f9e458]:
+                      - generic [ref=f9e459]:
+                        - generic [ref=f9e460]: "04"
+                        - link "#css" [ref=f9e461] [cursor=pointer]:
+                          - /url: /explore?tag=css
+                      - generic [ref=f9e464]:
+                        - generic [ref=f9e465]: "980"
+                        - generic [ref=f9e466]: +12%
+                    - generic [ref=f9e467]:
+                      - generic [ref=f9e468]:
+                        - generic [ref=f9e469]: "05"
+                        - link "#career" [ref=f9e470] [cursor=pointer]:
+                          - /url: /explore?tag=career
+                      - generic [ref=f9e473]:
+                        - generic [ref=f9e474]: "870"
+                        - generic [ref=f9e475]: +4%
+                  - link "Browse all tags" [ref=f9e476] [cursor=pointer]:
+                    - /url: /tags
+                    - status
+                - generic [ref=f9e479]:
+                  - generic [ref=f9e480]:
+                    - generic [ref=f9e481]: Popular developers
+                    - link "All" [ref=f9e486] [cursor=pointer]:
+                      - /url: /explore#people
+                  - generic [ref=f9e488]:
+                    - generic [ref=f9e489]:
+                      - generic [ref=f9e490]:
+                        - link [ref=f9e491] [cursor=pointer]:
+                          - /url: /profile/adanwosu
+                          - img "Ada Nwosu" [ref=f9e493]
+                        - generic [ref=f9e496]:
+                          - link "Ada Nwosu" [ref=f9e497] [cursor=pointer]:
+                            - /url: /profile/adanwosu
+                          - generic [ref=f9e499]: 2.8k followers
+                      - button "Follow" [ref=f9e500] [cursor=pointer]:
+                        - status
+                    - generic [ref=f9e503]:
+                      - generic [ref=f9e504]:
+                        - link [ref=f9e505] [cursor=pointer]:
+                          - /url: /profile/kenjis
+                          - img "Kenji Sato" [ref=f9e507]
+                        - generic [ref=f9e510]:
+                          - link "Kenji Sato" [ref=f9e511] [cursor=pointer]:
+                            - /url: /profile/kenjis
+                          - generic [ref=f9e513]: 5.4k followers
+                      - button "Following" [ref=f9e514] [cursor=pointer]:
+                        - status
+                    - generic [ref=f9e517]:
+                      - generic [ref=f9e518]:
+                        - link [ref=f9e519] [cursor=pointer]:
+                          - /url: /profile/lilam
+                          - img "Lila Moreau" [ref=f9e521]
+                        - generic [ref=f9e524]:
+                          - link "Lila Moreau" [ref=f9e525] [cursor=pointer]:
+                            - /url: /profile/lilam
+                          - generic [ref=f9e527]: 7.2k followers
+                      - button "Following" [ref=f9e528] [cursor=pointer]:
+                        - status
+                    - generic [ref=f9e531]:
+                      - generic [ref=f9e532]:
+                        - link [ref=f9e533] [cursor=pointer]:
+                          - /url: /profile/samortega
+                          - img "Sam Ortega" [ref=f9e535]
+                        - generic [ref=f9e538]:
+                          - link "Sam Ortega" [ref=f9e539] [cursor=pointer]:
+                            - /url: /profile/samortega
+                          - generic [ref=f9e541]: 3.3k followers
+                      - button "Follow" [ref=f9e542] [cursor=pointer]:
+                        - status
+                - generic [ref=f9e545]:
+                  - generic [ref=f9e546]: Top contributors
+                  - generic [ref=f9e558]: Most-read authors this week, ranked by reactions and replies.
+                  - generic [ref=f9e559]:
+                    - generic [ref=f9e560]:
+                      - generic [ref=f9e561]:
+                        - generic [ref=f9e562]: "01"
+                        - link "Priya Raman" [ref=f9e563] [cursor=pointer]:
+                          - /url: /profile/priyar
+                      - generic [ref=f9e565]: 2.8k pts
+                    - generic [ref=f9e566]:
+                      - generic [ref=f9e567]:
+                        - generic [ref=f9e568]: "02"
+                        - link "Mara Chen" [ref=f9e569] [cursor=pointer]:
+                          - /url: /profile/marachen
+                      - generic [ref=f9e571]: 2.3k pts
+                    - generic [ref=f9e572]:
+                      - generic [ref=f9e573]:
+                        - generic [ref=f9e574]: "03"
+                        - link "Tomás Ferreira" [ref=f9e575] [cursor=pointer]:
+                          - /url: /profile/tomasf
+                      - generic [ref=f9e577]: 2k pts
+                    - generic [ref=f9e578]:
+                      - generic [ref=f9e579]:
+                        - generic [ref=f9e580]: "04"
+                        - link "Lila Moreau" [ref=f9e581] [cursor=pointer]:
+                          - /url: /profile/lilam
+                      - generic [ref=f9e583]: 1.7k pts
+                    - generic [ref=f9e584]:
+                      - generic [ref=f9e585]:
+                        - generic [ref=f9e586]: "05"
+                        - link "Kenji Sato" [ref=f9e587] [cursor=pointer]:
+                          - /url: /profile/kenjis
+                      - generic [ref=f9e589]: 1.5k pts
+                - generic [ref=f9e590]:
+                  - generic [ref=f9e591]: This week on Kernel
+                  - generic [ref=f9e596]:
+                    - generic [ref=f9e597]:
+                      - generic [ref=f9e598]: Article of the week
+                      - generic [ref=f9e599]: “Postgres is a queue if you squint” passed 1,200 reactions and settled the argument in its comments.
+                      - link "Open" [ref=f9e600] [cursor=pointer]:
+                        - /url: /post/postgres-is-a-queue-if-you-squint
+                    - generic [ref=f9e604]:
+                      - generic [ref=f9e605]: Best thread
+                      - generic [ref=f9e606]: 41 engineers compared monorepo CI times in “Is anyone actually happy with their monorepo CI times?”
+                      - link "Open" [ref=f9e607] [cursor=pointer]:
+                        - /url: /explore#discussions
+                    - generic [ref=f9e611]:
+                      - generic [ref=f9e612]: New moderator
+                      - generic [ref=f9e613]: Kenji Sato joins the community team. His postmortem series convinced all of us.
+                      - link "Open" [ref=f9e614] [cursor=pointer]:
+                        - /url: /profile/kenjis
+                - generic [ref=f9e618]:
+                  - generic [ref=f9e619]: Weekly digest
+                  - generic [ref=f9e624]: The five best articles and one good argument, every Thursday. No spam, unsubscribe anytime.
+                  - generic [ref=f9e625]:
+                    - generic [ref=f9e626] [cursor=pointer]: Email address
+                    - textbox "Email address" [ref=f9e629]:
+                      - /placeholder: you@devmail.com
+                  - button "Subscribe" [disabled] [ref=f9e630]:
+                    - status
+                  - separator [ref=f9e637]
+                  - heading "Built by the community" [level=4] [ref=f9e639]
+                  - generic [ref=f9e640]: Kernel is open source and reader-funded. Every article you read was written by a developer who shipped something this month.
+    - navigation "Primary, mobile" [ref=f9e641]:
+      - generic [ref=f9e642]:
+        - link "Home" [ref=f9e643] [cursor=pointer]:
+          - /url: /
+        - link "Explore" [ref=f9e648] [cursor=pointer]:
+          - /url: /explore
+        - button "Search" [ref=f9e653] [cursor=pointer]
+        - link "Write" [ref=f9e658] [cursor=pointer]:
+          - /url: /write
+        - link "Sign in" [ref=f9e662] [cursor=pointer]:
+          - /url: /?tab=history
+  - button "Open Next.js Dev Tools" [ref=f9e672] [cursor=pointer]

@@ -1,0 +1,182 @@
+- generic [active] [ref=f7e1]:
+  - generic [ref=f7e3]:
+    - link "Skip to content" [ref=f7e4] [cursor=pointer]:
+      - /url: "#astryx-app-shell-main"
+    - generic [ref=f7e6]:
+      - banner [ref=f7e7]:
+        - navigation "Kernel" [ref=f7e10]:
+          - generic [ref=f7e11]:
+            - link "kernel" [ref=f7e13] [cursor=pointer]:
+              - /url: /
+            - generic [ref=f7e21]:
+              - link "Home" [ref=f7e22] [cursor=pointer]:
+                - /url: /
+              - link "Explore" [ref=f7e23] [cursor=pointer]:
+                - /url: /explore
+              - link "Tags" [ref=f7e24] [cursor=pointer]:
+                - /url: /tags
+              - link "Discussions" [ref=f7e25] [cursor=pointer]:
+                - /url: /explore#discussions
+          - generic [ref=f7e26]:
+            - button "Search articles, tags, people ⌘K" [ref=f7e27] [cursor=pointer]:
+              - generic [ref=f7e28]:
+                - generic [ref=f7e33]: Search articles, tags, people
+                - img "⌘K" [ref=f7e35]:
+                  - generic [aria-hidden] [ref=f7e36]: ⌘K
+              - status
+            - button "Notifications, 3 unread" [ref=f7e38] [cursor=pointer]:
+              - status
+            - button "Switch to dark mode" [ref=f7e44] [cursor=pointer]:
+              - status
+            - button "Sign in" [ref=f7e50] [cursor=pointer]:
+              - status
+            - button "Get started" [ref=f7e54] [cursor=pointer]:
+              - status
+      - generic [ref=f7e57]:
+        - navigation "Kernel sections" [ref=f7e59]:
+          - generic [ref=f7e60]:
+            - group "Feed" [ref=f7e61]:
+              - generic [ref=f7e65]:
+                - link "Home feed" [ref=f7e67] [cursor=pointer]:
+                  - /url: /
+                - link "Following 2" [ref=f7e73] [cursor=pointer]:
+                  - /url: /?tab=following
+                  - generic [ref=f7e79]: Following
+                  - generic "2" [ref=f7e81]
+                - link "Popular articles" [ref=f7e84] [cursor=pointer]:
+                  - /url: /?tab=trending
+                - link "Bookmarks" [ref=f7e89] [cursor=pointer]:
+                  - /url: /?tab=bookmarks
+                - link "Reading history" [ref=f7e94] [cursor=pointer]:
+                  - /url: /?tab=history
+            - group "Discover" [ref=f7e100]:
+              - generic [ref=f7e104]:
+                - link "Explore topics" [ref=f7e106] [cursor=pointer]:
+                  - /url: /explore
+                - link "Discussions" [ref=f7e112] [cursor=pointer]:
+                  - /url: /explore#discussions
+                - link "All tags" [ref=f7e118] [cursor=pointer]:
+                  - /url: /tags
+            - group "Popular tags" [ref=f7e123]:
+              - generic [ref=f7e127]:
+                - link "#typescript 2.4k" [ref=f7e129] [cursor=pointer]:
+                  - /url: /explore?tag=typescript
+                  - generic [ref=f7e130]: "#typescript"
+                  - generic [ref=f7e131]: 2.4k
+                - link "#postgres 1.8k" [ref=f7e134] [cursor=pointer]:
+                  - /url: /explore?tag=postgres
+                  - generic [ref=f7e135]: "#postgres"
+                  - generic [ref=f7e136]: 1.8k
+                - link "#rust 1.3k" [ref=f7e139] [cursor=pointer]:
+                  - /url: /explore?tag=rust
+                  - generic [ref=f7e140]: "#rust"
+                  - generic [ref=f7e141]: 1.3k
+                - link "#css 980" [ref=f7e144] [cursor=pointer]:
+                  - /url: /explore?tag=css
+                  - generic [ref=f7e145]: "#css"
+                  - generic [ref=f7e146]: "980"
+                - link "#career 870" [ref=f7e149] [cursor=pointer]:
+                  - /url: /explore?tag=career
+                  - generic [ref=f7e150]: "#career"
+                  - generic [ref=f7e151]: "870"
+          - generic [ref=f7e153]:
+            - generic [ref=f7e154]:
+              - separator [ref=f7e155]
+              - generic [ref=f7e157]: Community-owned
+              - generic [ref=f7e158]: No growth team, no engagement tricks. Funded by the developers who read it.
+            - button "Collapse sidebar" [ref=f7e160] [cursor=pointer]:
+              - status
+        - main [ref=f7e169]:
+          - generic [ref=f7e170]:
+            - generic [ref=f7e171]:
+              - generic [ref=f7e172]:
+                - link "Back" [ref=f7e173] [cursor=pointer]:
+                  - /url: /
+                  - status
+                - generic [ref=f7e179]: Draft saved at 10:42
+              - generic [ref=f7e183]:
+                - radiogroup "Editor mode" [ref=f7e184]:
+                  - radio "Write" [checked] [ref=f7e185] [cursor=pointer]
+                  - radio "Preview" [ref=f7e191] [cursor=pointer]
+                - button "Settings" [ref=f7e198] [cursor=pointer]:
+                  - status
+                - button "Publish" [disabled] [ref=f7e205]:
+                  - status
+            - generic [ref=f7e212]:
+              - generic [ref=f7e213]:
+                - generic [ref=f7e214]:
+                  - generic: Article title
+                  - textbox "Article title" [ref=f7e217]:
+                    - /placeholder: A title a tired reviewer can predict
+                - generic [ref=f7e218]:
+                  - generic: Short description
+                  - textbox "Short description" [ref=f7e221]:
+                    - /placeholder: One or two sentences that tell readers what they will learn
+                - generic [ref=f7e222]:
+                  - generic [ref=f7e223]: Cover image
+                  - generic [ref=f7e224]:
+                    - generic [ref=f7e225]:
+                      - generic [ref=f7e226] [cursor=pointer]:
+                        - text: Upload a cover image
+                        - generic [ref=f7e227]: ∙ Optional
+                      - generic [ref=f7e228] [cursor=pointer]: Optional. 1200×675 works best.
+                    - generic [ref=f7e230] [cursor=pointer]:
+                      - generic:
+                        - button "Upload a cover image"
+                      - button [aria-hidden] [ref=f7e231]
+                      - generic [ref=f7e236]: Choose image
+              - toolbar "Formatting" [ref=f7e240]:
+                - generic [ref=f7e241]:
+                  - button "Heading" [ref=f7e243] [cursor=pointer]:
+                    - status
+                  - button "Bold" [ref=f7e249] [cursor=pointer]:
+                    - status
+                  - button "Italic" [ref=f7e255] [cursor=pointer]:
+                    - status
+                  - button "Link" [ref=f7e261] [cursor=pointer]:
+                    - status
+                  - button "Image" [ref=f7e268] [cursor=pointer]:
+                    - status
+                  - button "Code" [ref=f7e276] [cursor=pointer]:
+                    - status
+                  - button "Quote" [ref=f7e283] [cursor=pointer]:
+                    - status
+                  - button "Bullets" [ref=f7e290] [cursor=pointer]:
+                    - status
+                  - button "Numbers" [ref=f7e295] [cursor=pointer]:
+                    - status
+                - generic [ref=f7e301]: Markdown
+              - generic [ref=f7e304]:
+                - generic [ref=f7e305] [cursor=pointer]: Article body
+                - textbox "Article body" [ref=f7e308]:
+                  - /placeholder: Write in markdown. Your article renders exactly like it will when published.
+                  - text: "## Why we rewrote it Every rewrite article owes you this part up front, so here it is: the old system worked. It had worked for three years. The rewrite was not about broken; it was about **unfixable**. ## What changed Three things carried the migration: - Shadow reads before any writes moved - A written definition of \"same\" for comparisons - A rollback plan we rehearsed, not just documented ```ts const compare = (left: Doc, right: Doc) => left.id === right.id && left.revision >= right.revision; ``` ## What we would do differently Start with the comparison function. Everything else follows from it."
+              - generic [ref=f7e309]:
+                - generic [ref=f7e310]: Tags · choose up to 5
+                - generic [ref=f7e311]:
+                  - button "#typescript" [ref=f7e312] [cursor=pointer]:
+                    - status
+                  - button "#postgres" [ref=f7e317] [cursor=pointer]:
+                    - status
+                  - button "#rust" [ref=f7e322] [cursor=pointer]:
+                    - status
+                  - button "#css" [ref=f7e327] [cursor=pointer]:
+                    - status
+                  - button "#career" [ref=f7e332] [cursor=pointer]:
+                    - status
+                  - button "#react" [ref=f7e337] [cursor=pointer]:
+                    - status
+                  - button "#devops" [ref=f7e342] [cursor=pointer]:
+                    - status
+                  - button "#performance" [ref=f7e347] [cursor=pointer]:
+                    - status
+                  - button "#api" [ref=f7e352] [cursor=pointer]:
+                    - status
+                  - button "#node" [ref=f7e357] [cursor=pointer]:
+                    - status
+                  - button "#debugging" [ref=f7e362] [cursor=pointer]:
+                    - status
+                  - button "#craft" [ref=f7e367] [cursor=pointer]:
+                    - status
+                - generic [ref=f7e372]: 1 of 5 selected
+  - button "Open Next.js Dev Tools" [ref=f7e378] [cursor=pointer]
