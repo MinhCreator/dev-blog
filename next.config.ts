@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "fastly.picsum.photos" },
     ],
   },
+  allowedDevOrigins: ["192.168.110.95"],
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
