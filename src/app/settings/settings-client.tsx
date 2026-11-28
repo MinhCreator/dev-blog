@@ -1,0 +1,129 @@
+"use client";
+
+import { useSession } from "@/components/session";
+import {
+  Button,
+  Divider,
+  Heading,
+  Text,
+  VStack,
+  HStack,
+  StackItem,
+} from "@astryxdesign/core";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Link } from "@astryxdesign/core/Link";
+import { Text as CoreText } from "@astryxdesign/core/Text";
+import { Settings, User, Shield, LogOut } from "lucide-react";
+
+export default function SettingsClient() {
+  const { user, isSignedIn, logout } = useSession();
+
+  if (!isSignedIn || !user) {
+    return (
+      <VStack gap={4} paddingBlock={6} paddingInline={4} className="mx-auto max-w-2xl min-w-0">
+        <Heading level={1}>Sign in required</Heading>
+        <CoreText color="secondary">
+          You must be signed in to access settings.
+        </CoreText>
+        <Button label="Sign in" size="sm" onClick={() => {}} />
+      </VStack>
+    );
+  }
+
+  return (
+    <VStack gap={0} className="k-tab-safe mx-auto min-w-0 max-w-2xl">
+      <VStack paddingBlock={6} paddingInline={4} className="min-w-0">
+        <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
+          <Icon icon={Settings} size="lg" className="text-accent" />
+          <Heading level={1}>Settings</Heading>
+        </HStack>
+        <CoreText color="secondary" className="mb-4">
+          Manage your account preferences and profile settings.
+        </CoreText>
+
+        <Divider className="my-6" />
+
+        {/* Profile section */}
+        <VStack gap={3} className="min-w-0">
+          <Heading level={2} className="text-sm uppercase tracking-widest text-secondary">
+            Profile
+          </Heading>
+          <VStack gap={2} paddingBlock={4} paddingInline={4} className="rounded-lg border border-border bg-surface min-w-0">
+            <HStack gap={3} vAlign="center" className="min-w-0">
+              <StackItem className="shrink-0">
+                <Icon icon={User} size="lg" className="text-secondary" />
+              </StackItem>
+              <VStack gap={0.5} className="min-w-0 flex-1">
+                <Text weight="semibold">{user.name ?? "Unknown"}</Text>
+                <CoreText type="code" size="2xs" color="secondary">
+                  @{user.handle}
+                </CoreText>
+                <CoreText type="supporting" size="2xs" color="secondary">
+                  {user.role}
+                </CoreText>
+              </VStack>
+              <Link
+                href={`/profile/${user.handle}`}
+                color="accent"
+                hasUnderline={false}
+                className="ml-auto"
+              >
+                <CoreText size="2xs">View profile</CoreText>
+              </Link>
+            </HStack>
+            {user.bio ? (
+              <VStack gap={1} className="mt-3 min-w-0">
+                <CoreText type="supporting" color="secondary" size="sm">
+                  Bio
+                </CoreText>
+                <CoreText className="k-pretty">{user.bio}</CoreText>
+              </VStack>
+            ) : null}
+            {user.location ? (
+              <VStack gap={1} className="mt-3 min-w-0">
+                <CoreText type="supporting" color="secondary" size="sm">
+                  Location
+                </CoreText>
+                <CoreText className="k-pretty">{user.location}</CoreText>
+              </VStack>
+            ) : null}
+          </VStack>
+        </VStack>
+
+        <Divider className="my-6" />
+
+        {/* Account section */}
+        <VStack gap={3} className="min-w-0">
+          <Heading level={2} className="text-sm uppercase tracking-widest text-secondary">
+            Account
+          </Heading>
+          <VStack gap={0} paddingBlock={4} paddingInline={4} className="rounded-lg border border-border bg-surface min-w-0">
+            <HStack gap={3} vAlign="center" className="min-w-0">
+              <StackItem className="shrink-0">
+                <Icon icon={Shield} size="sm" className="text-secondary" />
+              </StackItem>
+              <VStack gap={0.5} className="min-w-0 flex-1">
+                <Text weight="semibold">Sign out</Text>
+                <CoreText type="supporting" size="2xs" color="secondary">
+                  Sign out of your Kernel account
+                </CoreText>
+              </VStack>
+              <Button
+                label="Sign out"
+                variant="destructive"
+                size="sm"
+                onClick={logout}
+              />
+            </HStack>
+          </VStack>
+        </VStack>
+
+        <VStack gap={4} paddingBlock={4} paddingInline={4} className="min-w-0">
+          <Link href="/" color="secondary" hasUnderline={false}>
+            <CoreText size="2xs">Back to feed</CoreText>
+          </Link>
+        </VStack>
+      </VStack>
+    </VStack>
+  );
+}

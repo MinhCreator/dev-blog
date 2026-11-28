@@ -1,7 +1,7 @@
 "use client";
 
 import NextLink from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -13,7 +13,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Section } from "@astryxdesign/core/Section";
 import { TabList, Tab } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
-import { HStack, VStack, StackItem } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import {
   Calendar,
@@ -26,14 +26,9 @@ import {
 import { siGithub, siX } from "simple-icons";
 import { PostCard } from "@/components/post-card";
 import { Eyebrow } from "@/components/eyebrow";
-import { useFollow } from "@/components/session";
-import {
-  articleCountFor,
-  posts,
-  totalReactionsFor,
-} from "@/lib/content";
+import { useFollow, useSession } from "@/components/session";
+import { listPosts, type Author, type Post } from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
-import type { Author } from "@/lib/content";
 
 const contributionWeeks = [
   { week: "Sep 1", count: 3 },
@@ -63,31 +58,54 @@ type ProfileTab = "articles" | "bookmarks" | "about";
 
 export default function ProfileClient({ author }: { author: Author }) {
   const { followed, toggleFollow } = useFollow();
+  const { user, isSignedIn } = useSession();
   const [tab, setTab] = useState<ProfileTab>("articles");
-  const isFollowed = followed.has(author.id);
+  const isFollowed = followed.has(author.handle);
+  const isOwnProfile = isSignedIn && user?.handle === author.handle;
 
-  const authorPosts = useMemo(
-    () =>
-      posts
-        .filter((post) => post.authorId === author.id)
-        .sort(
-          (a, b) =>
-            new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-        ),
-    [author.id],
+  const [authorPosts, setAuthorPosts] = useState<Post[]>([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    listPosts({ author: author.id, page: 1, limit: 50 })
+      .then(({ data, meta }) => {
+        if (!cancelled) {
+          setAuthorPosts(data);
+          setPostsLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthorPosts([]);
+          setPostsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [author.id]);
+
+  const totalReactions = authorPosts.reduce(
+    (sum, post) => sum + (post.reactions ?? 0),
+    0,
   );
 
   const stats = [
-    { label: "Articles", value: String(articleCountFor(author.id)) },
+    { label: "Articles", value: String(authorPosts.length) },
     { label: "Followers", value: formatCompactNumber(author.followers) },
     { label: "Following", value: String(author.following) },
-    { label: "Reactions", value: formatCompactNumber(totalReactionsFor(author.id)) },
+    { label: "Reactions", value: formatCompactNumber(totalReactions) },
   ];
 
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
       {/* Cover band */}
-      <div className="k-grid h-32 w-full shrink-0 bg-accent-muted md:h-40" />
+      <StackItem className="relative h-32 w-full shrink-0 bg-accent-muted md:h-40">
+        {isOwnProfile && (
+          <Button label="Change cover" variant="secondary" size="sm" className="absolute right-3 top-3" />
+        )}
+      </StackItem>
 
       <Section variant="transparent" paddingBlock={4} paddingInline={4}>
         <VStack gap={5} className="min-w-0">
@@ -98,8 +116,11 @@ export default function ProfileClient({ author }: { author: Author }) {
               wrap="wrap"
               className="min-w-0 -mt-14 md:-mt-16"
             >
-              <StackItem className="rounded-full border-4 border-body bg-surface">
-                <Avatar name={author.name} size="xl" tooltip={false} />
+              <StackItem className="relative rounded-full border-4 border-body bg-surface">
+                <Avatar name={author.name ?? undefined} size="xl" tooltip={false} />
+                {isOwnProfile && (
+                  <Button label="Change avatar" variant="secondary" size="sm" className="absolute -bottom-2 left-1/2 -translate-x-1/2" />
+                )}
               </StackItem>
               <VStack gap={1} className="min-w-0 flex-1 pt-3">
                 <HStack gap={2} vAlign="center" wrap="wrap">
@@ -136,7 +157,7 @@ export default function ProfileClient({ author }: { author: Author }) {
                   label={isFollowed ? "Following" : "Follow"}
                   variant={isFollowed ? "ghost" : "primary"}
                   size="sm"
-                  onClick={() => toggleFollow(author.id)}
+                  onClick={() => toggleFollow(author.handle)}
                 />
               </HStack>
             </HStack>
@@ -146,7 +167,7 @@ export default function ProfileClient({ author }: { author: Author }) {
             </Text>
 
             <HStack gap={2} vAlign="center" wrap="wrap">
-              {author.links.github ? (
+              {author.links?.github ? (
                 <Tooltip content={`github.com/${author.links.github}`}>
                   <Link
                     
@@ -163,7 +184,7 @@ export default function ProfileClient({ author }: { author: Author }) {
                   </Link>
                 </Tooltip>
               ) : null}
-              {author.links.website ? (
+              {author.links?.website ? (
                 <Tooltip content={author.links.website}>
                   <Link
                     
@@ -180,7 +201,7 @@ export default function ProfileClient({ author }: { author: Author }) {
                   </Link>
                 </Tooltip>
               ) : null}
-              {author.links.twitter ? (
+              {author.links?.twitter ? (
                 <Tooltip content={`x.com/${author.links.twitter}`}>
                   <Link
                     
@@ -269,7 +290,7 @@ export default function ProfileClient({ author }: { author: Author }) {
             authorPosts.length > 0 ? (
               <VStack gap={0}>
                 {authorPosts.map((post) => (
-                  <PostCard key={post.slug} post={post} author={author} />
+                  <PostCard key={post.slug} post={post} />
                 ))}
               </VStack>
             ) : (
@@ -299,10 +320,10 @@ export default function ProfileClient({ author }: { author: Author }) {
           ) : (
             <VStack gap={4} className="min-w-0">
               <VStack gap={2}>
-                <Eyebrow>{`About ${author.name.split(" ")[0]}`}</Eyebrow>
+                <Eyebrow>{`About ${(author.name ?? "").split(" ")[0]}`}</Eyebrow>
                 <Text className="k-pretty">{author.bio}</Text>
                 <Text color="secondary" className="k-pretty">
-                  {author.name.split(" ")[0]} writes at a pace of about one
+                  {(author.name ?? "").split(" ")[0]} writes at a pace of about one
                   article a month: long enough to be useful, short enough to
                   finish. Every piece is edited after the comments come in.
                 </Text>

@@ -8,9 +8,10 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { authors, allTags, peopleToFollow, trendingTags } from "@/lib/content";
+import { listTags } from "@/lib/api";
+import { authors, peopleToFollow } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
-import type { Author, TagInfo } from "@/lib/content";
+import type { Author } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Tags",
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
     "Browse every topic on Kernel: languages, systems, careers, and craft.",
 };
 
-function TagCard({ tag }: { tag: TagInfo }) {
+function TagCard({ tag }: { tag: { slug: string; label: string; description?: string; postCount?: number } }) {
   return (
     <VStack gap={2} className="min-w-0">
       <HStack justify="between" vAlign="center" className="min-w-0">
@@ -34,14 +35,14 @@ function TagCard({ tag }: { tag: TagInfo }) {
           </Text>
         </Link>
         <Text type="code" size="2xs" color="secondary" className="tabular-nums">
-          {tag.posts}
+          {tag.postCount ?? 0}
         </Text>
       </HStack>
       <Text type="supporting" color="secondary" maxLines={2} className="k-pretty">
-        {tag.description}
+        {tag.description ?? ""}
       </Text>
-      <Text type="code" size="2xs" className="text-success tabular-nums">
-        {tag.delta} this week
+      <Text type="code" size="2xs" className="text-success tabular-numbers">
+        this week
       </Text>
     </VStack>
   );
@@ -76,7 +77,10 @@ function PersonCard({ author }: { author: Author }) {
   );
 }
 
-export default function TagsPage() {
+export default async function TagsPage() {
+  const { data: tags = [] } = await listTags();
+  const trending = tags.slice(0, 4);
+
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
       <VStack paddingBlock={6} paddingInline={4}>
@@ -95,7 +99,7 @@ export default function TagsPage() {
           Trending this week
         </Heading>
         <Grid columns={{ minWidth: 200, max: 4 }} gap={3} className="min-w-0">
-          {trendingTags.map((tag) => (
+          {trending.map((tag) => (
             <TagCard key={tag.slug} tag={tag} />
           ))}
         </Grid>
@@ -106,7 +110,7 @@ export default function TagsPage() {
           All tags
         </Heading>
         <Grid columns={{ minWidth: 200, max: 4 }} gap={3} className="min-w-0">
-          {allTags.map((tag) => (
+          {tags.map((tag) => (
             <TagCard key={tag.slug} tag={tag} />
           ))}
         </Grid>

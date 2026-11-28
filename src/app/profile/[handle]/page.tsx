@@ -1,10 +1,8 @@
 import { notFound } from "next/navigation";
 import ProfileClient from "@/app/profile/[handle]/profile-client";
-import { authors, getAuthorByHandle } from "@/lib/content";
+import { getProfile } from "@/lib/api";
 
-export function generateStaticParams() {
-  return Object.values(authors).map((author) => ({ handle: author.handle }));
-}
+export const instant = false;
 
 export async function generateMetadata({
   params,
@@ -12,7 +10,12 @@ export async function generateMetadata({
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = await params;
-  const author = getAuthorByHandle(handle);
+  let author;
+  try {
+    author = await getProfile(handle);
+  } catch {
+    return { title: "Not found" };
+  }
   if (!author) return { title: "Not found" };
   return {
     title: `${author.name} (@${author.handle})`,
@@ -26,7 +29,12 @@ export default async function ProfilePage({
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = await params;
-  const author = getAuthorByHandle(handle);
+  let author;
+  try {
+    author = await getProfile(handle);
+  } catch {
+    notFound();
+  }
   if (!author) {
     notFound();
   }

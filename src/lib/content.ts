@@ -12,11 +12,13 @@ export type Author = {
 };
 
 export type Post = {
+  id?: string;
   slug: string;
   title: string;
   dek: string;
   tags: string[];
   authorId: string;
+  author?: Author;
   publishedAt: string;
   readMinutes: number;
   reactions: number;
@@ -30,7 +32,9 @@ export type Post = {
 export type Comment = {
   id: string;
   authorId: string;
+  author?: Author;
   postedAt: string;
+  createdAt?: string;
   body: string;
   reactions: number;
   replies?: Comment[];
@@ -853,11 +857,14 @@ export function getPost(slug: string): Post | undefined {
   return posts.find((post) => post.slug === slug);
 }
 
-export function formatDate(iso: string): string {
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(`${iso}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
-  }).format(new Date(`${iso}T12:00:00Z`));
+  }).format(date);
 }
 
 export function getTag(slug: string): TagInfo | undefined {

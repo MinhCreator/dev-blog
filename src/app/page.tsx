@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import HomeClient from "@/app/home-client";
+import { StackItem, VStack } from "@astryxdesign/core/Stack";
 
 export const metadata: Metadata = {
   title: "Kernel — where developers ship what they learn",
@@ -10,16 +11,16 @@ export const metadata: Metadata = {
 
 function FeedSkeleton() {
   return (
-    <div className="flex min-h-full flex-col gap-4 p-4">
-      <div className="h-8 w-64 rounded bg-muted" />
-      <div className="h-4 w-full max-w-xl rounded bg-muted" />
-      <div className="h-40 w-full rounded-xl bg-muted" />
-      <div className="h-10 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-    </div>
+    <VStack gap={4} className="min-h-full p-4">
+      <StackItem className="h-8 w-64 rounded bg-muted" />
+      <StackItem className="h-4 w-full max-w-xl rounded bg-muted" />
+      <StackItem className="h-40 w-full rounded-xl bg-muted" />
+      <StackItem className="h-10 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+    </VStack>
   );
 }
 

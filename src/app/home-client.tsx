@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
 import HomeView, { type FeedTab, PAGE_SIZE } from "@/components/home-view";
 import { HomeRail } from "@/components/home-rail";
-import { posts } from "@/lib/content";
-import { useFollow } from "@/components/session";
-import type { Post } from "@/lib/content";
+import { listPosts, type Post } from "@/lib/api";
+import { useFollow, useSession } from "@/components/session";
 
 const TAB_VALUES: FeedTab[] = ["for-you", "following", "latest", "trending"];
 const EXTRA_TABS = ["bookmarks", "history"] as const;
@@ -18,13 +17,17 @@ function score(post: Post): number {
 }
 
 function byDate(a: Post, b: Post): number {
-  return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+  return (
+    new Date(b.publishedAt ?? "").getTime() -
+    new Date(a.publishedAt ?? "").getTime()
+  );
 }
 
 export default function HomeClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { followed } = useFollow();
+  const { bookmarks, history, addToHistory } = useSession();
 
   const rawTab = searchParams.get("tab") ?? searchParams.get("sort") ?? "for-you";
   const tab: FeedTab | ExtraTab = (
@@ -34,7 +37,6 @@ export default function HomeClient() {
     : "for-you";
   const topic = searchParams.get("topic") ?? undefined;
 
-  // Page resets whenever the feed changes; derived instead of an effect.
   const [pageState, setPageState] = useState({
     tab: rawTab,
     topic,
@@ -47,16 +49,48 @@ export default function HomeClient() {
     [rawTab, topic],
   );
 
-  const visiblePosts = useMemo(() => {
-    let list = [...posts];
-    if (topic) {
-      list = list.filter((post) => post.tags.includes(topic));
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // For bookmarks/history tabs, use session-stored posts instead of the API.
+  const storedPosts = tab === "bookmarks" ? bookmarks : history;
+
+  useEffect(() => {
+    // Skip API fetch for bookmarks/history — data lives in session/localStorage.
+    if (tab === "bookmarks" || tab === "history") {
+      setLoading(false);
+      return;
     }
+    let cancelled = false;
+    setLoading(true);
+    listPosts({
+      tag: topic,
+      sort: tab === "trending" ? "trending" : "latest",
+      page,
+      limit: PAGE_SIZE,
+    })
+      .then(({ data }) => {
+        if (!cancelled) setPosts(data);
+      })
+      .catch(() => {
+        if (!cancelled) setPosts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, topic, page]);
+
+  const visiblePosts = useMemo(() => {
+    // For bookmarks/history, use stored posts directly.
+    const list = tab === "bookmarks" || tab === "history" ? storedPosts : [...posts];
     switch (tab) {
       case "following": {
         if (followed.size === 0) return [];
         return list
-          .filter((post) => followed.has(post.authorId))
+          .filter((post) => post.author && followed.has(post.author.handle))
           .sort(byDate);
       }
       case "latest":
@@ -64,8 +98,9 @@ export default function HomeClient() {
       case "trending":
         return list.sort((a, b) => score(b) - score(a));
       case "bookmarks":
+        return [...list].sort(byDate);
       case "history":
-        return [];
+        return [...list].sort(byDate);
       case "for-you":
       default:
         return list.sort((a, b) => {
@@ -75,7 +110,7 @@ export default function HomeClient() {
           return byDate(a, b);
         });
     }
-  }, [tab, topic, followed]);
+  }, [tab, posts, followed, storedPosts]);
 
   const feedTab: FeedTab = (
     TAB_VALUES as string[]
@@ -95,6 +130,14 @@ export default function HomeClient() {
     },
     [router],
   );
+
+  if (loading) {
+    return (
+      <Layout height="fill" padding={0} content={<LayoutContent padding={4} />}>
+        <HomeRail activeTag={topic} onTagSelect={(slug) => setParam("topic", slug)} />
+      </Layout>
+    );
+  }
 
   return (
     <Layout

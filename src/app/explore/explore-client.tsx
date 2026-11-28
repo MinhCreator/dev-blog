@@ -1,7 +1,7 @@
 "use client";
 
 import NextLink from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -28,18 +28,18 @@ import {
 import { PostCard } from "@/components/post-card";
 import { Eyebrow } from "@/components/eyebrow";
 import { useFollow } from "@/components/session";
+import { listPosts } from "@/lib/api";
 import {
   authors,
   discussions,
   formatDate,
-  getAuthor,
   languages,
   peopleToFollow,
   posts,
   trendingTags,
 } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
-import type { Post } from "@/lib/content";
+import type { Post } from "@/lib/api";
 
 type SearchEntry = {
   id: string;
@@ -67,7 +67,7 @@ const searchSource = createStaticSource<SearchEntry>([
   ...posts.map((post) => ({
     id: `post-${post.slug}`,
     label: post.title,
-    hint: `${post.readMinutes} min read · ${getAuthor(post).name}`,
+    hint: `${post.readMinutes} min read · ${post.author?.name ?? "Author"}`,
     href: `/post/${post.slug}`,
     auxiliaryData: { group: "Articles" },
   })),
@@ -110,9 +110,30 @@ export default function ExploreClient() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<string>("newest");
   const [readTime, setReadTime] = useState<string>("any");
+  const [fetchedPosts, setFetchedPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const apiSort = sort === "reactions" ? "trending" : "latest";
+    listPosts({ tag: activeTag ?? undefined, sort: apiSort, page: 1, limit: 100 })
+      .then(({ data }) => {
+        if (!cancelled) setFetchedPosts(data as Post[]);
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedPosts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTag, sort]);
 
   const results = useMemo(() => {
-    let list = [...posts];
+    let list = [...fetchedPosts];
     if (activeTag) {
       list = list.filter((post) => post.tags.includes(activeTag));
     }
@@ -121,9 +142,9 @@ export default function ExploreClient() {
       list = list.filter(
         (post) =>
           post.title.toLowerCase().includes(q) ||
-          post.dek.toLowerCase().includes(q) ||
+          (post.dek ?? "").toLowerCase().includes(q) ||
           post.tags.some((tag) => tag.includes(q)) ||
-          getAuthor(post).name.toLowerCase().includes(q),
+          (post.author?.name ?? "").toLowerCase().includes(q),
       );
     }
     list = list.filter((post) => matchesReadTime(post, readTime));
@@ -140,25 +161,27 @@ export default function ExploreClient() {
       default:
         list.sort(
           (a, b) =>
-            new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+            new Date(b.publishedAt ?? "").getTime() -
+            new Date(a.publishedAt ?? "").getTime(),
         );
     }
     return list;
-  }, [activeTag, query, sort, readTime]);
+  }, [activeTag, query, sort, readTime, fetchedPosts]);
 
   const trending = useMemo(
-    () => [...posts].sort((a, b) => b.reactions - a.reactions).slice(0, 5),
-    [],
+    () => [...fetchedPosts].sort((a, b) => b.reactions - a.reactions).slice(0, 5),
+    [fetchedPosts],
   );
   const recent = useMemo(
     () =>
-      [...posts]
+      [...fetchedPosts]
         .sort(
           (a, b) =>
-            new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+            new Date(b.publishedAt ?? "").getTime() -
+            new Date(a.publishedAt ?? "").getTime(),
         )
         .slice(0, 4),
-    [],
+    [fetchedPosts],
   );
 
   const clearTag = () => {
@@ -235,7 +258,7 @@ export default function ExploreClient() {
           {results.length > 0 ? (
             <VStack gap={0}>
               {results.map((post) => (
-                <PostCard key={post.slug} post={post} author={getAuthor(post)} />
+                <PostCard key={post.slug} post={post} />
               ))}
             </VStack>
           ) : (
@@ -292,7 +315,8 @@ export default function ExploreClient() {
                     </Text>
                   </Link>
                   <Text type="code" size="2xs" color="secondary">
-                    {getAuthor(post).name} · {formatDate(post.publishedAt)}
+                    {post.author?.name ?? "Author"} ·
+                    {post.publishedAt ? formatDate(post.publishedAt) : "—"}
                   </Text>
                 </VStack>
                 <VStack gap={0} className="items-end">
@@ -412,13 +436,14 @@ export default function ExploreClient() {
                       ))}
                     </HStack>
                   </VStack>
-                  <VStack gap={0} className="items-end">
+                  <VStack gap={1} className="items-end">
                     {discussion.isAnswered ? (
                       <Badge label="Answered" variant="success" />
                     ) : (
                       <Badge label="Open" variant="neutral" />
                     )}
-                    <Text type="code" size="2xs" color="secondary" className="tabular-nums">
+                    
+                    <Text type="code" size="sm" color="secondary" className="tabular-nums">
                       {discussion.replies} replies
                     </Text>
                   </VStack>
@@ -504,7 +529,7 @@ export default function ExploreClient() {
           </HStack>
           <VStack gap={0}>
             {recent.map((post) => (
-              <PostCard key={post.slug} post={post} author={getAuthor(post)} hasCover={false} />
+              <PostCard key={post.slug} post={post} hasCover={false} />
             ))}
           </VStack>
           <Divider />

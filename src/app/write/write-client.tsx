@@ -2,6 +2,7 @@
 
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -43,6 +44,7 @@ import {
   Bold as BoldIcon,
 } from "lucide-react";
 import { allTags } from "@/lib/content";
+import { createPost } from "@/lib/api";
 
 type SaveState = "idle" | "saving" | "saved";
 
@@ -152,8 +154,11 @@ export default function WriteClient() {
   const [activeTags, setActiveTags] = useState<Set<string>>(new Set(["systems"]));
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [savedAt, setSavedAt] = useState<string>("10:42");
+  const [submitting, setSubmitting] = useState(false);
+  const [publishStatus, setPublishStatus] = useState<"idle" | "saved" | "published">("idle");
   const [visibility, setVisibility] = useState<string>("public");
   const [isPublished, setIsPublished] = useState(false);
+  const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isHydrated = useRef(false);
 
@@ -220,7 +225,29 @@ export default function WriteClient() {
     });
   }, [body]);
 
-  const canPublish = title.trim().length > 0 && activeTags.size > 0;
+  const canPublish = title.trim().length > 0 && description.trim().length > 0 && activeTags.size > 0;
+
+  const handlePublish = async () => {
+    setSubmitting(true);
+    setPublishStatus("idle");
+    try {
+      const post = await createPost({
+        title,
+        dek: description,
+        body,
+        tags: [...activeTags],
+        status: "PUBLISHED",
+        readMinutes: Math.ceil(body.split(/\s+/).length / 200) || 1,
+      });
+      setIsPublished(true);
+      setPublishStatus("published");
+      router.push(`/post/${post.slug}`);
+    } catch (err: any) {
+      alert(err?.message ?? "Publish failed. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <VStack gap={0} className="k-tab-safe mx-auto min-w-0 max-w-3xl">
@@ -254,6 +281,16 @@ export default function WriteClient() {
                 ? "Saving draft…"
                 : `Draft saved at ${savedAt}`}
             </Text>
+            {publishStatus === "published" && (
+              <Text type="code" size="2xs" color="accent">
+                Published!
+              </Text>
+            )}
+            {publishStatus === "saved" && !isPublished && (
+              <Text type="code" size="2xs" color="secondary">
+                Draft saved.
+              </Text>
+            )}
           </HStack>
         </HStack>
         <HStack gap={2} vAlign="center">
@@ -317,13 +354,13 @@ export default function WriteClient() {
             icon={<Icon icon={isPublished ? Check : Send} size="sm" />}
             variant={isPublished ? "secondary" : "primary"}
             size="sm"
-            isDisabled={!canPublish || isPublished}
+            isDisabled={!canPublish || isPublished || submitting}
             tooltip={
               canPublish
                 ? undefined
-                : "Add a title and at least one tag to publish"
+                : "Add a title, description and at least one tag to publish"
             }
-            onClick={() => setIsPublished(true)}
+            onClick={handlePublish}
           />
         </HStack>
       </HStack>
@@ -338,14 +375,26 @@ export default function WriteClient() {
               onChange={setTitle}
               size="lg"
               isLabelHidden
+              status={title.trim().length === 0 ? { type: "error" } : undefined}
             />
+            {title.trim().length === 0 ? (
+              <Text type="supporting" color="secondary" size="2xs">
+                Title is required
+              </Text>
+            ) : null}
             <TextInput
               label="Short description"
               placeholder="One or two sentences that tell readers what they will learn"
               value={description}
               onChange={setDescription}
               isLabelHidden
+              status={description.trim().length === 0 ? { type: "error" } : undefined}
             />
+            {description.trim().length === 0 ? (
+              <Text type="supporting" color="secondary" size="2xs">
+                Description is required
+              </Text>
+            ) : null}
             <VStack gap={2}>
               <Text
                 type="code"

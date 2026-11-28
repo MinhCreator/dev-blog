@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
+import { DropdownMenu, DropdownMenuItem } from "@astryxdesign/core/DropdownMenu";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -27,14 +28,10 @@ import {
   Send,
   Share2,
 } from "lucide-react";
-import { useFollow } from "@/components/session";
-import {
-  authors,
-  comments as allComments,
-  formatDate,
-} from "@/lib/content";
+import { useFollow, useSession } from "@/components/session";
+import { createComment, listComments, type Author, type Comment, type Post } from "@/lib/api";
+import { formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
-import type { Comment, Post } from "@/lib/content";
 
 const HEADING_PREFIX = "kernel-post";
 
@@ -43,10 +40,6 @@ const HEADING_PREFIX = "kernel-post";
 const headingLinks = createMarkdownHeadingLinks({
   headingIdPrefix: HEADING_PREFIX,
 });
-
-function authorById(id: string) {
-  return authors[id];
-}
 
 export function ArticleBody({ body }: { body: string }) {
   return (
@@ -75,6 +68,23 @@ export function ArticleRailOutline({
     [body],
   );
 
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visible && visible.target.id) {
+          setActiveId(visible.target.id);
+        }
+      },
+      { rootMargin: "-40% 0px -55% 0px", threshold: [0, 1] }
+    );
+    const ids = Array.from(document.querySelectorAll(`[id^="${HEADING_PREFIX}--"]`));
+    ids.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <Outline
       items={items}
@@ -87,16 +97,15 @@ export function ArticleRailOutline({
   );
 }
 
-export function AuthorFollowCard({ authorId }: { authorId: string }) {
-  const author = authorById(authorId);
+export function AuthorFollowCard({ author }: { author: Author }) {
   const { followed, toggleFollow } = useFollow();
-  const isFollowed = followed.has(authorId);
+  const isFollowed = followed.has(author.id);
 
   return (
     <VStack gap={3} paddingInline={5} paddingBlock={5} className="rounded-xl border border-border bg-surface">
       <HStack justify="between" vAlign="center" wrap="wrap" className="min-w-0">
         <HStack gap={3} vAlign="center" className="min-w-0">
-          <Avatar name={author.name} size="lg" tooltip={false} />
+          <Avatar name={author.name ?? undefined} size="lg" tooltip={false} />
           <VStack gap={0.5} className="min-w-0">
             <Link
               
@@ -116,7 +125,7 @@ export function AuthorFollowCard({ authorId }: { authorId: string }) {
             label={isFollowed ? "Following" : "Follow"}
             variant={isFollowed ? "ghost" : "primary"}
             size="sm"
-            onClick={() => toggleFollow(authorId)}
+            onClick={() => toggleFollow(author.handle)}
           />
           <Button
             label="Message"
@@ -138,8 +147,15 @@ export function AuthorFollowCard({ authorId }: { authorId: string }) {
 
 export function ReactionsBar({ post }: { post: Post }) {
   const [isLiked, setIsLiked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const { toggleBookmark, isBookmarked, addToHistory } = useSession();
+
+  // Track this article in reading history when viewed.
+  useEffect(() => {
+    addToHistory(post);
+  }, [addToHistory, post]);
+
+  const isSaved = isBookmarked(post.id ?? post.slug);
 
   const copyLink = async () => {
     try {
@@ -155,7 +171,7 @@ export function ReactionsBar({ post }: { post: Post }) {
     if (navigator.share) {
       await navigator.share({
         title: post.title,
-        text: post.dek,
+        text: post.dek ?? undefined,
         url: window.location.href,
       });
     } else {
@@ -197,21 +213,44 @@ export function ReactionsBar({ post }: { post: Post }) {
               className={isSaved ? "fill-accent text-accent" : "text-secondary"}
             />
           }
-          onClick={() => setIsSaved(!isSaved)}
+          onClick={() => toggleBookmark(post)}
         />
         <Text type="code" size="2xs" color={isSaved ? "accent" : "secondary"}>
           {isSaved ? "Saved" : "Save"}
         </Text>
       </HStack>
       <HStack gap={1.5} vAlign="center">
-        <IconButton
-          label="Share"
-          tooltip="Share this article"
-          variant="secondary"
-          size="sm"
-          icon={<Icon icon={Share2} size="sm" />}
-          onClick={share}
-        />
+        <DropdownMenu
+          renderTrigger={(triggerProps) => (
+            <IconButton
+              label="Share"
+              tooltip="Share this article"
+              variant="secondary"
+              size="sm"
+              icon={<Icon icon={Share2} size="sm" />}
+              {...triggerProps}
+            />
+          )}
+          menuWidth={200}
+          placement="below"
+          alignment="end"
+        >
+          <DropdownMenuItem
+            label="Copy link"
+            icon={<Icon icon={Link2} size="sm" />}
+            onClick={copyLink}
+          />
+          <DropdownMenuItem
+            label="Share via Web Share"
+            icon={<Icon icon={Share2} size="sm" />}
+            onClick={share}
+          />
+          <DropdownMenuItem
+            label="Share to Twitter"
+            icon={<Icon icon={Share2} size="sm" />}
+            onClick={() => window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(post.title)}`, '_blank')}
+          />
+        </DropdownMenu>
         <IconButton
           label="Copy link"
           tooltip="Copy link to this article"
@@ -230,12 +269,38 @@ export function ReactionsBar({ post }: { post: Post }) {
   );
 }
 
-function CommentComposer() {
+function CommentComposer({
+  postId,
+  onCreated,
+}: {
+  postId: string;
+  onCreated: () => void;
+}) {
   const [value, setValue] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!value.trim()) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      await createComment({ postId, body: value });
+      setSubmitted(value);
+      setValue("");
+      onCreated();
+    } catch (err: any) {
+      setError(err?.message ?? "Comment failed. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <VStack gap={2} className="min-w-0">
+      {error && <Text color="secondary" size="sm">{error}</Text>}
       <TextArea
         label="Add to the discussion"
         placeholder="Share what you think, ask a question, or add context from your own work…"
@@ -252,8 +317,9 @@ function CommentComposer() {
           icon={<Icon icon={Send} size="sm" />}
           variant="primary"
           size="sm"
-          isDisabled={value.trim().length === 0 || submitted !== null}
-          onClick={() => setSubmitted(value)}
+          isDisabled={value.trim().length === 0 || submitted !== null || submitting}
+          onClick={handleSubmit}
+          type="button"
         />
       </HStack>
       {submitted ? (
@@ -279,32 +345,32 @@ function CommentItem({
   comment: Comment;
   isReply?: boolean;
 }) {
-  const author = authorById(comment.authorId);
+  const author = comment.author;
   const [isLiked, setIsLiked] = useState(false);
 
   return (
     <VStack gap={2} className={`min-w-0 ${isReply ? "ms-8 border-s border-border ps-4" : ""}`}>
       <HStack gap={2} vAlign="center" className="min-w-0">
-        <Avatar name={author.name} size="xsm" tooltip={false} />
+        <Avatar name={author?.name ?? "Author"} size="xsm" tooltip={false} />
         <Link
           
-          href={`/profile/${author.handle}`}
+          href={`/profile/${author?.handle}`}
           color="inherit"
           hasUnderline={false}
           maxLines={1}
         >
           <Text size="sm" weight="medium">
-            {author.name}
+            {author?.name ?? "Author"}
           </Text>
         </Link>
         <Text type="code" size="2xs" color="secondary">
-          {author.role}
+          {author?.role}
         </Text>
         <Text type="code" size="2xs" color="secondary">
           ·
         </Text>
         <Text type="code" size="2xs" color="secondary">
-          {formatDate(comment.postedAt)}
+          {formatDate(comment.createdAt ?? undefined)}
         </Text>
       </HStack>
       <Text className="k-pretty">{comment.body}</Text>
@@ -339,7 +405,7 @@ function CommentItem({
       </HStack>
       {comment.replies?.length ? (
         <VStack gap={4} paddingBlock={1}>
-          {comment.replies.map((reply) => (
+          {comment.replies.map((reply: Comment) => (
             <CommentItem key={reply.id} comment={reply} isReply />
           ))}
         </VStack>
@@ -349,7 +415,26 @@ function CommentItem({
 }
 
 export function CommentsSection({ post }: { post: Post }) {
-  const comments = allComments[post.slug] ?? [];
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchComments = () => {
+    setLoading(true);
+    listComments(post.id!)
+      .then(({ data }) => {
+        setComments(data);
+      })
+      .catch(() => {
+        setComments([]);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchComments();
+  }, [post.id]);
 
   return (
     <VStack gap={5} className="min-w-0">
@@ -361,7 +446,9 @@ export function CommentsSection({ post }: { post: Post }) {
           Showing {comments.length} top comments
         </Text>
       </HStack>
-      <CommentComposer />
+      {loading ? null : (
+        <CommentComposer postId={post.id!} onCreated={fetchComments} />
+      )}
       <Divider />
       {comments.length === 0 ? (
         <Text type="supporting" color="secondary" className="py-8 text-center">

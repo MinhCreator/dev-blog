@@ -5,6 +5,7 @@ import { AppTheme } from "@/components/theme-provider";
 import { AppLinkProvider } from "@/components/link-provider";
 import { SessionProvider, FollowProvider } from "@/components/session";
 import { SiteShell } from "@/components/site-shell";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 
 export const metadata: Metadata = {
   title: {
@@ -27,17 +28,17 @@ export const viewport: Viewport = {
 
 function ShellSkeleton() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <nav className="h-14 border-b border-border bg-surface px-4">
-        <span className="h-6 w-24 rounded bg-muted" />
-      </nav>
-      <main className="flex-1">
-        <div className="mb-3 h-4 w-1/3 rounded bg-muted" />
-        <div className="mb-3 h-4 w-full rounded bg-muted" />
-        <div className="mb-3 h-4 w-full rounded bg-muted" />
-        <div className="mb-3 h-4 w-full rounded bg-muted" />
-      </main>
-    </div>
+    <VStack gap={0} className="min-h-dvh">
+      <HStack gap={0} className="h-14 border-b border-border bg-surface px-4">
+        <StackItem className="h-6 w-24 rounded bg-muted" />
+      </HStack>
+      <VStack gap={3} className="flex-1 p-4">
+        <StackItem className="mb-3 h-4 w-1/3 rounded bg-muted" />
+        <StackItem className="mb-3 h-4 w-full rounded bg-muted" />
+        <StackItem className="mb-3 h-4 w-full rounded bg-muted" />
+        <StackItem className="mb-3 h-4 w-full rounded bg-muted" />
+      </VStack>
+    </VStack>
   );
 }
 

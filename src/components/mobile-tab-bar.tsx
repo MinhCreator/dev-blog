@@ -52,11 +52,11 @@ export function MobileTabBar({ onOpenSearch }: MobileTabBarProps) {
           isCurrent={isCurrent("/write")}
         />
         <TabLink
-          href={isSignedIn ? `/profile/${user.handle}` : "/?tab=history"}
+          href={isSignedIn && user ? `/profile/${user.handle}` : "/?tab=history"}
           label={isSignedIn ? "Profile" : "Sign in"}
           icon={<User className="h-5 w-5" strokeWidth={1.8} />}
           isCurrent={
-            isSignedIn && isCurrent(`/profile/${user.handle}`)
+            isSignedIn && user ? isCurrent(`/profile/${user.handle}`) : undefined
           }
           onClick={!isSignedIn ? signIn : undefined}
         />

@@ -16,17 +16,17 @@ import {
   Heart,
   MessageCircle,
 } from "lucide-react";
-import type { Author, Post } from "@/lib/content";
+import type { Post } from "@/lib/api";
 import { coverUrl, formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 
 type PostCardProps = {
   post: Post;
-  author: Author;
   hasCover?: boolean;
 };
 
-export function PostCard({ post, author, hasCover = true }: PostCardProps) {
+export function PostCard({ post, hasCover = true }: PostCardProps) {
+  const author = post.author;
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
@@ -36,16 +36,16 @@ export function PostCard({ post, author, hasCover = true }: PostCardProps) {
         <VStack gap={2} className="min-w-0 flex-1">
           <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
             <HStack gap={1.5} vAlign="center" className="min-w-0">
-              <Avatar name={author.name} size="xsm" tooltip={false} />
+              <Avatar name={author?.name ?? "Author"} size="xsm" tooltip={false} />
               <Link
                 
-                href={`/profile/${author.handle}`}
+                href={`/profile/${author?.handle}`}
                 color="inherit"
                 hasUnderline={false}
                 maxLines={1}
               >
                 <Text size="sm" weight="medium">
-                  {author.name}
+                  {author?.name ?? "Author"}
                 </Text>
               </Link>
             </HStack>
@@ -53,7 +53,7 @@ export function PostCard({ post, author, hasCover = true }: PostCardProps) {
               ·
             </Text>
             <Text type="code" size="2xs" color="secondary">
-              {formatDate(post.publishedAt)}
+              {post.publishedAt ? formatDate(post.publishedAt) : "—"}
             </Text>
             <Text type="code" size="2xs" color="secondary">
               ·

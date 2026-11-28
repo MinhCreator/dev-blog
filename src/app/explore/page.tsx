@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import ExploreClient from "@/app/explore/explore-client";
+import { StackItem, VStack } from "@astryxdesign/core/Stack";
 
 export const metadata: Metadata = {
   title: "Explore",
@@ -10,14 +11,14 @@ export const metadata: Metadata = {
 
 function ExploreSkeleton() {
   return (
-    <div className="flex min-h-full flex-col gap-4 p-4">
-      <div className="h-8 w-48 rounded bg-muted" />
-      <div className="h-11 w-full max-w-2xl rounded-lg bg-muted" />
-      <div className="h-10 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-      <div className="h-24 w-full rounded bg-muted" />
-    </div>
+    <VStack gap={4} className="min-h-full p-4">
+      <StackItem className="h-8 w-48 rounded bg-muted" />
+      <StackItem className="h-11 w-full max-w-2xl rounded-lg bg-muted" />
+      <StackItem className="h-10 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+      <StackItem className="h-24 w-full rounded bg-muted" />
+    </VStack>
   );
 }
 

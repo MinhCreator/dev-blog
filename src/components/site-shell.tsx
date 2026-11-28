@@ -1,20 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
-import {
-  SideNav,
-  SideNavItem,
-  SideNavSection,
-} from "@astryxdesign/core/SideNav";
+import { SideNav } from "@astryxdesign/core/SideNav";
+import { Heading } from "@astryxdesign/core/Heading";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
@@ -50,26 +46,23 @@ import {
 import { KernelMark } from "@/components/logo";
 import { useColorMode } from "@/components/theme-provider";
 import { useSession, useFollow } from "@/components/session";
+import { AuthForm } from "@/components/auth-form";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { posts, trendingTags } from "@/lib/content";
 
-type SearchEntry = {
-  id: string;
-  label: string;
-  description: string;
-  href: string;
-  group: string;
-};
-
-type Notification = {
-  id: string;
-  actor: string;
-  action: string;
-  target: string;
-  href: string;
-  time: string;
-  isUnread: boolean;
-};
+import { matchesHref } from "@/lib/searchParams";
+import { SearchEntry, Notifications } from "@/types/navType";
+import { cn } from "@/lib/utils";
+import {
+  NavigationMenu,
+  NavigationMenuList,
+  NavigationMenuItem,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
+import { Badge } from "@/components/ui/badge";
+import { SidebarNavItem } from "@/components/ui/sidebar-nav-item";
+import { Dialog } from "@astryxdesign/core/Dialog";
+import { Layout } from "@astryxdesign/core/Layout";
 
 const searchEntries: SearchEntry[] = [
   ...posts.map((post) => ({
@@ -102,7 +95,7 @@ const searchEntries: SearchEntry[] = [
   },
 ];
 
-const notifications: Notification[] = [
+const notifications: Notifications[] = [
   {
     id: "n1",
     actor: "Priya Raman",
@@ -145,17 +138,19 @@ const mainNavItems = [
   { label: "Home", href: "/" },
   { label: "Explore", href: "/explore" },
   { label: "Tags", href: "/tags" },
-  { label: "Discussions", href: "/explore#discussions" },
+  { label: "Discussions", href: "/discussions" },
 ];
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { resolvedMode, toggleMode } = useColorMode();
-  const { isSignedIn, user, signIn, signOut } = useSession();
+  const { isSignedIn, user, logout } = useSession();
   const { followed } = useFollow();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
-
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const searchSource = useMemo(
     () =>
       createStaticSource(
@@ -166,7 +161,6 @@ export function SiteShell({ children }: { children: ReactNode }) {
       ),
     [],
   );
-
   useHotkeys([
     {
       keys: "meta+k",
@@ -179,100 +173,169 @@ export function SiteShell({ children }: { children: ReactNode }) {
       allowInInputs: true,
     },
   ]);
-
-  const isSelected = (href: string) => {
-    // Anchored links (e.g. Discussions) never claim the page highlight.
-    if (href.includes("#")) return false;
-    return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  
+  const isRouteSelected = (href: string) => matchesHref(pathname, searchParams, href);
+  const collapsibleConfig = {
+    isCollapsed,
+    onCollapsedChange: setIsCollapsed,
+    defaultIsCollapsed: false,
+    hasButton: false,
   };
 
   const unreadCount = notifications.filter((n) => n.isUnread).length;
-
   const feedNav = (
     <>
-      <SideNavSection title="Feed">
-        <SideNavItem
-          label="Home feed"
-          icon={<Icon icon={Home} size="sm" />}
-          href="/"
-          
-          isSelected={pathname === "/"}
-        />
-        <SideNavItem
-          label="Following"
-          icon={<Icon icon={Users} size="sm" />}
-          href="/?tab=following"
-          
-          endContent={
-            followed.size > 0 ? (
-              <Badge label={String(followed.size)} variant="neutral" />
-            ) : undefined
-          }
-        />
-        <SideNavItem
-          label="Popular articles"
-          icon={<Icon icon={Flame} size="sm" />}
-          href="/?tab=trending"
-          
-        />
-        <SideNavItem
-          label="Bookmarks"
-          icon={<Icon icon={Bookmark} size="sm" />}
-          href="/?tab=bookmarks"
-          
-        />
-        <SideNavItem
-          label="Reading history"
-          icon={<Icon icon={History} size="sm" />}
-          href="/?tab=history"
-          
-        />
-      </SideNavSection>
-
-      <SideNavSection title="Discover">
-        <SideNavItem
-          label="Explore topics"
-          icon={<Icon icon={Compass} size="sm" />}
-          href="/explore"
-          
-          isSelected={isSelected("/explore")}
-        />
-        <SideNavItem
-          label="Discussions"
-          icon={<Icon icon={MessagesSquare} size="sm" />}
-          href="/explore#discussions"
-          
-        />
-        <SideNavItem
-          label="All tags"
-          icon={<Icon icon={Tag} size="sm" />}
-          href="/tags"
-          
-          isSelected={isSelected("/tags")}
-        />
-      </SideNavSection>
-
-      <SideNavSection title="Popular tags">
-        {trendingTags.slice(0, 5).map((tag) => (
-          <SideNavItem
-            key={tag.slug}
-            label={`#${tag.slug}`}
-            href={`/explore?tag=${tag.slug}`}
-            
-            endContent={
-              <Text type="code" size="2xs" color="secondary">
-                {tag.posts}
-              </Text>
-            }
-          />
-        ))}
-      </SideNavSection>
+      <NavigationMenu>
+        <NavigationMenuList className="flex flex-col gap-1 p-2">
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem href="/" isActive={isRouteSelected("/")}>
+                <Icon icon={Home} size="sm" className="shrink-0" />
+                {!isCollapsed && "Home feed"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem
+                href="/?tab=following"
+                isActive={isRouteSelected("/?tab=following")}
+              >
+                <Icon icon={Users} size="sm" className="shrink-0" />
+                {!isCollapsed && (
+                  <>
+                    Following
+                    {followed.size > 0 ? (
+                      <Badge variant="secondary" className="ml-auto">
+                        {String(followed.size)}
+                      </Badge>
+                    ) : null}
+                  </>
+                )}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem
+                href="/?tab=trending"
+                isActive={isRouteSelected("/?tab=trending")}
+              >
+                <Icon icon={Flame} size="sm" className="shrink-0" />
+                {!isCollapsed && "Popular articles"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem
+                href="/?tab=bookmarks"
+                isActive={isRouteSelected("/?tab=bookmarks")}
+              >
+                <Icon icon={Bookmark} size="sm" className="shrink-0" />
+                {!isCollapsed && "Bookmarks"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem
+                href="/?tab=history"
+                isActive={isRouteSelected("/?tab=history")}
+              >
+                <Icon icon={History} size="sm" className="shrink-0" />
+                {!isCollapsed && "Reading history"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+      
+      <Heading
+        level={3}
+        className={cn(
+          "px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary",
+          isCollapsed && "hidden",
+        )}
+      >
+        Discover
+      </Heading>
+      <NavigationMenu>
+        <NavigationMenuList className="flex flex-col gap-1 p-2">
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem href="/explore" isActive={isRouteSelected("/explore")}>
+                <Icon icon={Compass} size="sm" className="shrink-0" />
+                {!isCollapsed && "Explore topics"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem
+                href="/discussions"
+                isActive={isRouteSelected("/discussions")}
+              >
+                <Icon icon={MessagesSquare} size="sm" className="shrink-0" />
+                {!isCollapsed && "Discussions"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger asChild>
+              <SidebarNavItem href="/tags" isActive={isRouteSelected("/tags")}>
+                <Icon icon={Tag} size="sm" className="shrink-0" />
+                {!isCollapsed && "All tags"}
+              </SidebarNavItem>
+            </NavigationMenuTrigger>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+      
+      <Heading
+        level={3}
+        className={cn(
+          "px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary",
+          isCollapsed && "hidden",
+        )}
+      >
+        Popular tags
+      </Heading>
+      {!isCollapsed && (
+        <NavigationMenu>
+        <NavigationMenuList className="flex flex-col gap-1 p-2">
+          {trendingTags.slice(0, 5).map((tag) => (
+            <NavigationMenuItem key={tag.slug}>
+              <NavigationMenuTrigger asChild>
+                <SidebarNavItem
+                  href={`/explore?tag=${tag.slug}`}
+                  isActive={isRouteSelected(`/explore?tag=${tag.slug}`)}
+                  className="justify-between"
+                >
+                  <span className="flex items-center gap-2 shrink-0">
+                    #{tag.slug}
+                  </span>
+                  <Text type="code" size="2xs" color="secondary">
+                    {tag.posts}
+                  </Text>
+                </SidebarNavItem>
+              </NavigationMenuTrigger>
+          </NavigationMenuItem>
+          ))}
+        </NavigationMenuList>
+      </NavigationMenu>
+      )}
     </>
   );
 
   const notificationsPanel = (
     <VStack gap={0} className="w-80">
-      <HStack justify="between" vAlign="center" paddingInline={3} paddingBlock={2}>
+      <HStack
+        justify="between"
+        vAlign="center"
+        paddingInline={3}
+        paddingBlock={2}
+      >
         <Text weight="semibold" size="sm">
           Notifications
         </Text>
@@ -323,7 +386,6 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 logo={<KernelMark size={20} />}
                 heading="kernel"
                 headingHref="/"
-                
               />
             }
             startContent={mainNavItems.map((item) => (
@@ -331,8 +393,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 key={item.href}
                 label={item.label}
                 href={item.href}
-                
-                isSelected={isSelected(item.href)}
+                isSelected={isRouteSelected(item.href)}
               />
             ))}
             endContent={
@@ -388,7 +449,10 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   variant="ghost"
                   size="sm"
                   icon={
-                    <Icon icon={resolvedMode === "dark" ? Sun : Moon} size="sm" />
+                    <Icon
+                      icon={resolvedMode === "dark" ? Sun : Moon}
+                      size="sm"
+                    />
                   }
                   onClick={toggleMode}
                 />
@@ -401,14 +465,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         variant="primary"
                         size="sm"
                         href="/write"
-                        
                       />
                     </StackItem>
                     <StackItem>
                       <DropdownMenu
                         renderTrigger={(triggerProps) => (
                           <Avatar
-                            name={user.name}
+                            name={user?.name ?? undefined}
                             size="sm"
                             tooltip="Account menu"
                             {...triggerProps}
@@ -419,21 +482,21 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         alignment="end"
                       >
                         <DropdownMenuItem
-                          label={user.name}
-                          description={`@${user.handle} · ${user.role}`}
+                          label={user?.name ?? "Account"}
+                          description={`@${user?.handle ?? ""} · ${user?.role ?? ""}`}
                           icon={<Icon icon={User} size="sm" />}
-                          href={`/profile/${user.handle}`}
+                          href={`/profile/${user?.handle ?? ""}`}
                         />
                         <DropdownMenuDivider />
                         <DropdownMenuItem
                           label="Your profile"
                           icon={<Icon icon={User} size="sm" />}
-                          href={`/profile/${user.handle}`}
+                          href={`/profile/${user?.handle ?? ""}`}
                         />
                         <DropdownMenuItem
                           label="Your articles"
                           icon={<Icon icon={PenLine} size="sm" />}
-                          href={`/profile/${user.handle}#articles`}
+                          href={`/profile/${user?.handle ?? ""}#articles`}
                         />
                         <DropdownMenuItem
                           label="Bookmarks"
@@ -449,12 +512,12 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         <DropdownMenuItem
                           label="Settings"
                           icon={<Icon icon={Settings} size="sm" />}
-                          href="/write"
+                          href="/settings"
                         />
                         <DropdownMenuItem
                           label="Sign out"
                           icon={<Icon icon={LogOut} size="sm" />}
-                          onClick={signOut}
+                          onClick={logout}
                         />
                       </DropdownMenu>
                     </StackItem>
@@ -466,7 +529,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         label="Sign in"
                         variant="ghost"
                         size="sm"
-                        onClick={signIn}
+                        onClick={() => setIsAuthOpen(true)}
                       />
                     </StackItem>
                     <StackItem>
@@ -474,11 +537,23 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         label="Get started"
                         variant="primary"
                         size="sm"
-                        onClick={signIn}
+                        onClick={() => setIsAuthOpen(true)}
                       />
                     </StackItem>
                   </>
                 )}
+                {!isSignedIn && isAuthOpen ? (
+                  <Dialog
+                    isOpen={isAuthOpen}
+                    onOpenChange={setIsAuthOpen}
+                    purpose="form"
+                    width={440}
+                  >
+                    <Layout
+                      content={<AuthForm onClose={() => setIsAuthOpen(false)} />}
+                    />
+                  </Dialog>
+                ) : null}
               </>
             }
           />
@@ -486,9 +561,14 @@ export function SiteShell({ children }: { children: ReactNode }) {
         sideNav={
           <SideNav
             aria-label="Kernel sections"
-            collapsible={{ defaultIsCollapsed: false }}
+            collapsible={collapsibleConfig}
             footer={
-              <VStack gap={2} paddingInline={3} paddingBlock={3}>
+              <VStack
+                gap={2}
+                paddingInline={3}
+                paddingBlock={3}
+                className={isCollapsed ? "hidden" : ""}
+              >
                 <Divider />
                 <Text
                   type="code"
@@ -503,6 +583,16 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   who read it.
                 </Text>
               </VStack>
+            }
+            footerIcons={
+              <button
+                type="button"
+                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                onClick={() => setIsCollapsed(!isCollapsed)}
+                className="relative flex h-8 w-8 items-center justify-center rounded-md text-secondary hover:text-primary hover:bg-tint-hover transition-colors"
+              >
+                {isCollapsed ? "›" : "‹"}
+              </button>
             }
           >
             {feedNav}

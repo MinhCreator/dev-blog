@@ -27,13 +27,12 @@ import {
 import { PostCard } from "@/components/post-card";
 import { Eyebrow } from "@/components/eyebrow";
 import {
-  getAuthor,
   formatDate,
   coverUrl,
   communityNotes,
 } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
-import type { Post } from "@/lib/content";
+import type { Post } from "@/lib/api";
 
 export type FeedTab = "for-you" | "following" | "latest" | "trending";
 export type ExtraTab = "bookmarks" | "history";
@@ -180,12 +179,12 @@ export default function HomeView({
                   <Divider className="my-1" />
                   <HStack justify="between" vAlign="center" wrap="wrap" className="min-w-0">
                     <HStack gap={2} vAlign="center" className="min-w-0">
-                      <Avatar name={getAuthor(featured).name} size="xsm" tooltip={false} />
+                      <Avatar name={featured.author?.name ?? "Author"} size="xsm" tooltip={false} />
                       <Text type="supporting" maxLines={1}>
-                        {getAuthor(featured).name}
+                        {featured.author?.name ?? "Author"}
                       </Text>
                       <Text type="code" size="2xs" color="secondary">
-                        {formatDate(featured.publishedAt)} · {featured.readMinutes} min
+                        {featured.publishedAt ? formatDate(featured.publishedAt) : "—"} · {featured.readMinutes} min
                       </Text>
                     </HStack>
                     <HStack gap={2} vAlign="center">
@@ -226,7 +225,6 @@ export default function HomeView({
                 <PostCard
                   key={post.slug}
                   post={post}
-                  author={getAuthor(post)}
                 />
               ))}
             </VStack>

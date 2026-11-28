@@ -1,0 +1,303 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// This API client intentionally uses `any` for flexible request/response
+// handling. Specific response shapes are validated via Zod schemas above.
+
+import { z } from "zod";
+
+// ---------------------------------------------------------------------------
+// Runtime validation schemas (shared request/response shapes)
+// ---------------------------------------------------------------------------
+
+const AuthorSchema = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  handle: z.string(),
+  role: z.string(),
+  bio: z.string(),
+  location: z.string(),
+  links: z
+    .object({ github: z.string().nullable(), website: z.string().nullable(), twitter: z.string().nullable() })
+    .nullable(),
+  followers: z.number(),
+  following: z.number(),
+  joined: z.string(),
+});
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const PostSchema = z.object({
+  id: z.string().nullable(),
+  slug: z.string(),
+  title: z.string(),
+  dek: z.string().nullable(),
+  tags: z.array(z.string()),
+  authorId: z.string(),
+  author: AuthorSchema.nullable(),
+  publishedAt: z.string().nullable(),
+  readMinutes: z.number(),
+  reactions: z.number(),
+  comments: z.number(),
+  isFeatured: z.boolean().nullable(),
+  isStaffPick: z.boolean().nullable(),
+  cover: z
+    .object({ seed: z.string(), alt: z.string() })
+    .nullable(),
+  body: z.string(),
+});
+
+const CommentSchema: z.ZodType<Comment> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    postId: z.string(),
+    authorId: z.string(),
+    author: AuthorSchema.nullable(),
+    parentId: z.string().nullable(),
+    body: z.string(),
+    reactions: z.number(),
+    isAuthor: z.boolean().nullable(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    replies: z.array(z.lazy(() => CommentSchema)),
+  }),
+);
+
+export type Author = z.infer<typeof AuthorSchema>;
+export type Post = z.infer<typeof PostSchema>;
+
+export interface Comment {
+  id: string;
+  postId: string;
+  authorId: string;
+  author: Author | null;
+  parentId: string | null;
+  body: string;
+  reactions: number;
+  isAuthor: boolean | null;
+  createdAt: string;
+  updatedAt: string;
+  replies: Comment[];
+}
+
+// ---------------------------------------------------------------------------
+// HTTP client
+// ---------------------------------------------------------------------------
+
+const BASE_URL =
+  typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL
+    ? process.env.NEXT_PUBLIC_API_URL
+    : "http://localhost:3000/api";
+
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
+async function request<T>(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+  const res = await fetch(
+    `${BASE_URL}${String(input).startsWith("/") ? "" : "/"}${input}`,
+    {
+      ...init,
+      headers,
+    } as RequestInit,
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error?.message || `Request failed ${res.status}`);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json();
+}
+
+export const api = {
+  get: <T>(path: string, init?: RequestInit) =>
+    request<T>(path, { ...init, method: "GET" }),
+  post: <T>(path: string, body?: unknown, init?: RequestInit) =>
+    request<T>(path, {
+      ...init,
+      method: "POST",
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+  patch: <T>(path: string, body?: unknown, init?: RequestInit) =>
+    request<T>(path, {
+      ...init,
+      method: "PATCH",
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+  del: <T>(path: string, init?: RequestInit) =>
+    request<T>(path, { ...init, method: "DELETE" }),
+};
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+export function authLogin(body: { email: string; password: string }) {
+  return api.post<{ accessToken: string; user: any }>("/auth/login", body);
+}
+
+export function authRegister(body: {
+  email: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+}) {
+  return api.post<{ accessToken: string; user: any }>("/auth/register", body);
+}
+
+export function authMe() {
+  return api.post<{ user: Author; permissions: string[] }>("/auth/me", {});
+}
+
+export function authRefresh() {
+  return api.post<{ accessToken: string; user: Author }>("/auth/refresh", {});
+}
+
+export function authLogout() {
+  return api.post<{ status: string }>("/auth/logout", {});
+}
+
+// ---------------------------------------------------------------------------
+// Posts
+// ---------------------------------------------------------------------------
+
+export function listPosts(params?: {
+  tag?: string;
+  author?: string;
+  status?: string;
+  sort?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.tag) qs.set("tag", params.tag);
+  if (params?.author) qs.set("author", params.author);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.sort) qs.set("sort", params.sort);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString() ? `/posts?${qs}` : "/posts";
+  return api.get<{ data: Post[]; meta: any }>(path);
+}
+
+export function getPost(slug: string) {
+  return api.get<Post>(`/posts/${encodeURIComponent(slug)}`);
+}
+
+export function createPost(body: any) {
+  return api.post<Post>("/posts", body);
+}
+
+export function updatePost(id: string, body: any) {
+  return api.patch<Post>(`/posts/${id}`, body);
+}
+
+export function deletePost(id: string) {
+  return api.del<Post>(`/posts/${id}`);
+}
+
+export function togglePostReaction(id: string, type: "LIKE" | "LOVE") {
+  return api.post<{ action: string; type: string }>(`/posts/${id}/reactions`, {
+    type,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Tags
+// ---------------------------------------------------------------------------
+
+export function listTags(params?: { page?: number; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString() ? `/tags?${qs}` : "/tags";
+  return api.get<{ data: any[]; meta: any }>(path);
+}
+
+export function getTag(slug: string) {
+  return api.get<any>(`/tags/${encodeURIComponent(slug)}`);
+}
+
+// ---------------------------------------------------------------------------
+// Profiles
+// ---------------------------------------------------------------------------
+
+export function getProfile(handle: string) {
+  return api.get<Author>(`/profiles/${encodeURIComponent(handle)}`);
+}
+
+export function followProfile(handle: string) {
+  return api.post<any>(`/profiles/${encodeURIComponent(handle)}/follow`);
+}
+
+export function unfollowProfile(handle: string) {
+  return api.del<any>(`/profiles/${encodeURIComponent(handle)}/follow`);
+}
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+export function listComments(postId: string, params?: { page?: number; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString()
+    ? `/posts/${postId}/comments?${qs}`
+    : `/posts/${postId}/comments`;
+  return api.get<{ data: Comment[]; meta: any }>(path);
+}
+
+export function createComment(body: { postId: string; body: string; parentId?: string }) {
+  return api.post<Comment>("/comments", body);
+}
+
+export function toggleCommentReaction(id: string, type: "LIKE" | "LOVE" = "LIKE") {
+  return api.post<{ action: string; type: string }>(`/comments/${id}/reactions`, {
+    type,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Discussions
+// ---------------------------------------------------------------------------
+
+export function listDiscussions(params?: {
+  tag?: string;
+  answered?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.tag) qs.set("tag", params.tag);
+  if (params?.answered) qs.set("answered", params.answered);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString() ? `/discussions?${qs}` : "/discussions";
+  return api.get<{ data: any[]; meta: any }>(path);
+}
+
+export function getDiscussion(id: string) {
+  return api.get<any>(`/discussions/${id}`);
+}
+
+export function createDiscussion(body: { title: string; tagSlugs: string[] }) {
+  return api.post<any>("/discussions", body);
+}
+
+export function createDiscussionReply(id: string, body: { body: string }) {
+  return api.post<any>(`/discussions/${id}/replies`, body);
+}

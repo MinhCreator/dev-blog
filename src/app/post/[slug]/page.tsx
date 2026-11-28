@@ -6,9 +6,10 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
-import { posts as allPosts, coverUrl, formatDate, getAuthor, getPost } from "@/lib/content";
+import { getPost, listPosts, type Post } from "@/lib/api";
+import { coverUrl, formatDate } from "@/lib/content";
 import {
   ArticleBody,
   ArticleRailOutline,
@@ -17,9 +18,7 @@ import {
   CommentsSection,
 } from "@/app/post/[slug]/article-client";
 
-export function generateStaticParams() {
-  return allPosts.map((post) => ({ slug: post.slug }));
-}
+export const instant = false;
 
 export async function generateMetadata({
   params,
@@ -27,9 +26,13 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = getPost(slug);
+  let post;
+  try {
+    post = await getPost(slug);
+  } catch {
+    return { title: "Not found" };
+  }
   if (!post) return { title: "Not found" };
-  const author = getAuthor(post);
   return {
     title: post.title,
     description: post.dek,
@@ -38,7 +41,7 @@ export async function generateMetadata({
       description: post.dek,
       type: "article",
       publishedTime: post.publishedAt,
-      authors: [author.name],
+      authors: [post.author?.name],
       tags: post.tags,
     },
   };
@@ -50,11 +53,24 @@ export default async function ArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = getPost(slug);
+  let post;
+  try {
+    post = await getPost(slug);
+  } catch {
+    notFound();
+  }
   if (!post) {
     notFound();
   }
-  const author = getAuthor(post);
+  const author = post.author;
+  const [related, more] = await Promise.all([
+    listPosts({ tag: post.tags[0], page: 1, limit: 6 }).then(({ data }) =>
+      data.filter((p: Post) => p.slug !== post.slug).slice(0, 4),
+    ),
+    listPosts({ author: post.authorId, page: 1, limit: 6 }).then(({ data }) =>
+      data.filter((p: Post) => p.slug !== post.slug).slice(0, 3),
+    ),
+  ]);
 
   return (
     <Layout
@@ -63,92 +79,93 @@ export default async function ArticlePage({
       content={
         <LayoutContent padding={4}>
           <VStack gap={0} className="min-w-0">
-          <VStack paddingBlock={6} paddingInline={4}>
-            <HStack gap={1.5} vAlign="center" wrap="wrap">
-              {post.tags.map((tag) => (
-                <Link
-                  key={tag}
-                  href={`/explore?tag=${tag}`}
-                  color="secondary"
-                  hasUnderline={false}
-                  className="rounded-full bg-muted px-2.5 py-1 text-xs transition-colors hover:bg-accent-muted hover:text-accent"
-                >
-                  #{tag}
-                </Link>
-              ))}
-              {post.isStaffPick ? <Badge label="Staff pick" variant="info" /> : null}
-            </HStack>
-            <Heading level={1} className="k-balance text-3xl tracking-tight md:text-4xl">
-              {post.title}
-            </Heading>
-            <Text color="secondary" maxLines={3} className="k-pretty text-lg">
-              {post.dek}
-            </Text>
-            <Divider className="my-5" />
-            <HStack gap={3} vAlign="center" wrap="wrap" className="min-w-0">
-              <Avatar name={author.name} size="sm" tooltip={false} />
-              <VStack gap={0.5} className="min-w-0">
-                <Link
-                  
-                  href={`/profile/${author.handle}`}
-                  color="inherit"
-                  hasUnderline={false}
-                  maxLines={1}
-                >
-                  <Text size="sm" weight="medium">
-                    {author.name}
-                  </Text>
-                </Link>
+            <VStack paddingBlock={6} paddingInline={4}>
+              <HStack gap={1.5} vAlign="center" wrap="wrap">
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    href={`/explore?tag=${tag}`}
+                    color="secondary"
+                    hasUnderline={false}
+                    className="rounded-full bg-muted px-2.5 py-1 text-xs transition-colors hover:bg-accent-muted hover:text-accent"
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+                {post.isStaffPick ? <Badge label="Staff pick" variant="info" /> : null}
+              </HStack>
+              <Heading level={1} className="k-balance text-3xl tracking-tight md:text-4xl">
+                {post.title}
+              </Heading>
+              <Text color="secondary" maxLines={3} className="k-pretty text-lg">
+                {post.dek}
+              </Text>
+              <Divider className="my-5" />
+              <HStack gap={3} vAlign="center" wrap="wrap" className="min-w-0">
+                <Avatar name={author?.name ?? "Author"} size="sm" tooltip={false} />
+                <VStack gap={0.5} className="min-w-0">
+                  <Link
+                    href={`/profile/${author?.handle}`}
+                    color="inherit"
+                    hasUnderline={false}
+                    maxLines={1}
+                  >
+                    <Text size="sm" weight="medium">
+                      {author?.name ?? "Author"}
+                    </Text>
+                  </Link>
+                  {author?.role ? (
+                    <Text type="code" size="2xs" color="secondary">
+                      {author.role}
+                    </Text>
+                  ) : null}
+                </VStack>
+                <Text type="code" size="2xs" color="secondary">·</Text>
                 <Text type="code" size="2xs" color="secondary">
-                  {author.role}
+                  {post.publishedAt ? formatDate(post.publishedAt) : "—"}
                 </Text>
-              </VStack>
-              <Text type="code" size="2xs" color="secondary">
-                ·
-              </Text>
-              <Text type="code" size="2xs" color="secondary">
-                {formatDate(post.publishedAt)}
-              </Text>
-              <Text type="code" size="2xs" color="secondary">
-                ·
-              </Text>
-              <Text type="code" size="2xs" color="secondary">
-                {post.readMinutes} min read
-              </Text>
-            </HStack>
-          </VStack>
-
-          {post.cover ? (
-            <VStack paddingBlock={2} paddingInline={4} className="min-w-0">
-              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border">
-                <Image
-                  src={coverUrl(post.cover.seed, 1280, 720)}
-                  alt={post.cover.alt}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 720px"
-                  className="object-cover"
-                />
-              </div>
+                <Text type="code" size="2xs" color="secondary">·</Text>
+                <Text type="code" size="2xs" color="secondary">
+                  {post.readMinutes} min read
+                </Text>
+              </HStack>
             </VStack>
-          ) : null}
 
-          <VStack paddingBlock={4} paddingInline={4} className="min-w-0">
-            <ArticleBody body={post.body} />
-          </VStack>
+            {post.cover ? (
+              <VStack paddingBlock={2} paddingInline={4} className="min-w-0">
+                <StackItem
+                  className="relative aspect-video w-full overflow-hidden rounded-xl border border-border"
+                >
+                  <Image
+                    src={coverUrl(post.cover.seed, 1280, 720)}
+                    alt={post.cover.alt}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 720px"
+                    className="object-cover"
+                  />
+                </StackItem>
+              </VStack>
+            ) : null}
 
-          <VStack paddingBlock={2} paddingInline={4}>
-            <ReactionsBar post={post} />
-          </VStack>
+            <VStack paddingBlock={4} paddingInline={4} className="min-w-0">
+              <ArticleBody body={post.body} />
+            </VStack>
 
-          <VStack paddingBlock={4} paddingInline={4}>
-            <AuthorFollowCard authorId={post.authorId} />
-          </VStack>
+            <VStack paddingBlock={2} paddingInline={4}>
+              <ReactionsBar post={post} />
+            </VStack>
 
-          <VStack paddingBlock={6} paddingInline={4} id="comments">
-            <CommentsSection post={post} />
-          </VStack>
-          </VStack>
+            {author ? (
+              <VStack paddingBlock={2} paddingInline={4}>
+                <AuthorFollowCard author={author} />
+              </VStack>
+            ) : null}
+
+            <VStack paddingBlock={6} paddingInline={4} id="comments">
+              <CommentsSection post={post} />
+            </VStack>
+            </VStack>
         </LayoutContent>
       }
       end={
@@ -163,10 +180,7 @@ export default async function ArticlePage({
               >
                 On this page
               </Text>
-              <ArticleRailOutline
-                body={post.body}
-                label="Table of contents"
-              />
+              <ArticleRailOutline body={post.body} label="Table of contents" />
             </VStack>
             <Divider />
             <VStack gap={3}>
@@ -174,51 +188,19 @@ export default async function ArticlePage({
                 Related reading
               </Heading>
               <VStack gap={3}>
-                {relatedPosts(post).map((related) => (
-                  <HStack key={related.slug} gap={2} vAlign="start" className="min-w-0">
-                    <VStack gap={0.5} className="min-w-0 flex-1">
-                      <Link
-                        href={`/post/${related.slug}`}
-                        color="inherit"
-                        hasUnderline={false}
-                        maxLines={2}
-                      >
-                        <Text size="sm" weight="medium" className="k-pretty">
-                          {related.title}
-                        </Text>
-                      </Link>
-                      <Text type="code" size="2xs" color="secondary">
-                        {related.readMinutes} min · {getAuthor(related).name}
-                      </Text>
-                    </VStack>
-                  </HStack>
+                {related.map((post: Post) => (
+                  <RelatedLink key={post.slug} post={post} />
                 ))}
               </VStack>
             </VStack>
             <Divider />
             <VStack gap={3}>
               <Heading level={3} className="text-sm tracking-tight">
-                More from {author.name}
+                More from {author?.name ?? "Author"}
               </Heading>
               <VStack gap={3}>
-                {moreByAuthor(post).map((related) => (
-                  <HStack key={related.slug} gap={2} vAlign="start" className="min-w-0">
-                    <VStack gap={0.5} className="min-w-0 flex-1">
-                      <Link
-                        href={`/post/${related.slug}`}
-                        color="inherit"
-                        hasUnderline={false}
-                        maxLines={2}
-                      >
-                        <Text size="sm" weight="medium" className="k-pretty">
-                          {related.title}
-                        </Text>
-                      </Link>
-                      <Text type="code" size="2xs" color="secondary">
-                        {related.readMinutes} min
-                      </Text>
-                    </VStack>
-                  </HStack>
+                {more.map((post: Post) => (
+                  <RelatedLink key={post.slug} post={post} />
                 ))}
               </VStack>
             </VStack>
@@ -229,21 +211,24 @@ export default async function ArticlePage({
   );
 }
 
-function relatedPosts(post: NonNullable<ReturnType<typeof getPost>>) {
-  return allPosts
-    .filter(
-      (candidate) =>
-        candidate.slug !== post.slug &&
-        candidate.tags.some((tag) => post.tags.includes(tag)),
-    )
-    .slice(0, 4);
-}
-
-function moreByAuthor(post: NonNullable<ReturnType<typeof getPost>>) {
-  return allPosts
-    .filter(
-      (candidate) =>
-        candidate.slug !== post.slug && candidate.authorId === post.authorId,
-    )
-    .slice(0, 3);
+function RelatedLink({ post }: { post: Post }) {
+  return (
+    <HStack key={post.slug} gap={2} vAlign="start" className="min-w-0">
+      <VStack gap={0.5} className="min-w-0 flex-1">
+        <Link
+          href={`/post/${post.slug}`}
+          color="inherit"
+          hasUnderline={false}
+          maxLines={2}
+        >
+          <Text size="sm" weight="medium" className="k-pretty">
+            {post.title}
+          </Text>
+        </Link>
+        <Text type="code" size="2xs" color="secondary">
+          {post.readMinutes} min · {post.author?.name}
+        </Text>
+      </VStack>
+    </HStack>
+  );
 }
