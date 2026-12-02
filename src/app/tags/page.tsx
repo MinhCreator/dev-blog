@@ -8,10 +8,8 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { listTags } from "@/lib/api";
-import { authors, peopleToFollow } from "@/lib/content";
+import { listPosts, listTags, type Author } from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
-import type { Author } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Tags",
@@ -51,19 +49,19 @@ function TagCard({ tag }: { tag: { slug: string; label: string; description?: st
 function PersonCard({ author }: { author: Author }) {
   return (
     <HStack gap={2} vAlign="center" className="min-w-0">
-      <Link  href={`/profile/${author.handle}`} hasUnderline={false}>
-        <Avatar name={author.name} size="md" tooltip={false} />
+      <Link  href={`/profile/${author.handle ?? author.id}`} hasUnderline={false}>
+        <Avatar name={author.name ?? "Author"} size="md" tooltip={false} />
       </Link>
       <VStack gap={0} className="min-w-0 flex-1">
         <Link
           
-          href={`/profile/${author.handle}`}
+          href={`/profile/${author.handle ?? author.id}`}
           color="inherit"
           hasUnderline={false}
           maxLines={1}
         >
           <Text size="sm" weight="medium">
-            {author.name}
+            {author.name ?? "Author"}
           </Text>
         </Link>
         <Text type="code" size="2xs" color="secondary" maxLines={1}>
@@ -80,6 +78,16 @@ function PersonCard({ author }: { author: Author }) {
 export default async function TagsPage() {
   const { data: tags = [] } = await listTags();
   const trending = tags.slice(0, 4);
+
+  // Fetch posts to derive author profiles for "People to follow"
+  const { data: posts = [] } = await listPosts({ page: 1, limit: 50 });
+  const authorMap: Record<string, Author> = {};
+  for (const post of posts as any[]) {
+    if (post.author && !authorMap[post.author.id]) {
+      authorMap[post.author.id] = post.author as Author;
+    }
+  }
+  const peopleToFollow = Object.values(authorMap).slice(0, 4);
 
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
@@ -134,10 +142,9 @@ export default async function TagsPage() {
         </Text>
         <Divider className="my-5" />
         <VStack gap={4}>
-          {peopleToFollow.map((id) => {
-            const author = authors[id];
-            return author ? <PersonCard key={author.id} author={author} /> : null;
-          })}
+          {peopleToFollow.map((author) => (
+            <PersonCard key={author.id} author={author} />
+          ))}
         </VStack>
       </VStack>
     </VStack>

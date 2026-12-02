@@ -29,7 +29,7 @@ import {
   Share2,
 } from "lucide-react";
 import { useFollow, useSession } from "@/components/session";
-import { createComment, listComments, type Author, type Comment, type Post } from "@/lib/api";
+import { createComment, listComments, togglePostReaction, type Author, type Comment, type Post } from "@/lib/api";
 import { formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 
@@ -146,8 +146,10 @@ export function AuthorFollowCard({ author }: { author: Author }) {
 }
 
 export function ReactionsBar({ post }: { post: Post }) {
+  const postId = post.id;
   const [isLiked, setIsLiked] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [liking, setLiking] = useState(false);
   const { toggleBookmark, isBookmarked, addToHistory } = useSession();
 
   // Track this article in reading history when viewed.
@@ -187,6 +189,7 @@ export function ReactionsBar({ post }: { post: Post }) {
           tooltip={isLiked ? "Liked" : "Like this article"}
           variant="secondary"
           size="sm"
+          isDisabled={liking || !postId}
           icon={
             <Icon
               icon={Heart}
@@ -194,7 +197,19 @@ export function ReactionsBar({ post }: { post: Post }) {
               className={isLiked ? "fill-accent text-accent" : "text-secondary"}
             />
           }
-          onClick={() => setIsLiked(!isLiked)}
+          onClick={async () => {
+            if (!postId) return;
+            const previouslyLiked = isLiked;
+            setIsLiked(!isLiked);
+            setLiking(true);
+            try {
+              await togglePostReaction(postId, "LIKE");
+            } catch {
+              setIsLiked(previouslyLiked);
+            } finally {
+              setLiking(false);
+            }
+          }}
         />
         <Text type="code" size="2xs" color={isLiked ? "accent" : "secondary"} className="tabular-nums">
           {formatCompactNumber(post.reactions + (isLiked ? 1 : 0))} likes

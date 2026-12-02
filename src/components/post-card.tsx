@@ -19,6 +19,7 @@ import {
 import type { Post } from "@/lib/api";
 import { coverUrl, formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
+import { togglePostReaction } from "@/lib/api";
 
 type PostCardProps = {
   post: Post;
@@ -27,8 +28,10 @@ type PostCardProps = {
 
 export function PostCard({ post, hasCover = true }: PostCardProps) {
   const author = post.author;
+  const postId = post.id;
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [liking, setLiking] = useState(false);
 
   return (
     <article className="group border-b border-border py-5 transition-colors first:pt-0 last:border-b-0">
@@ -100,6 +103,7 @@ export function PostCard({ post, hasCover = true }: PostCardProps) {
                 tooltip={isLiked ? "Liked" : "Like this article"}
                 variant="ghost"
                 size="sm"
+                isDisabled={liking}
                 icon={
                   <Icon
                     icon={Heart}
@@ -107,7 +111,20 @@ export function PostCard({ post, hasCover = true }: PostCardProps) {
                     className={isLiked ? "fill-accent text-accent" : "text-secondary"}
                   />
                 }
-                onClick={() => setIsLiked(!isLiked)}
+                onClick={async () => {
+                  if (!postId) return;
+                  const previouslyLiked = isLiked;
+                  setIsLiked(!isLiked);
+                  setLiking(true);
+                  try {
+                    await togglePostReaction(postId, "LIKE");
+                  } catch {
+                    // Roll back optimistic update on failure.
+                    setIsLiked(previouslyLiked);
+                  } finally {
+                    setLiking(false);
+                  }
+                }}
               />
               <Text
                 type="code"

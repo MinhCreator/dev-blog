@@ -28,18 +28,15 @@ import {
 import { PostCard } from "@/components/post-card";
 import { Eyebrow } from "@/components/eyebrow";
 import { useFollow } from "@/components/session";
-import { listPosts } from "@/lib/api";
 import {
-  authors,
-  discussions,
-  formatDate,
-  languages,
-  peopleToFollow,
-  posts,
-  trendingTags,
-} from "@/lib/content";
+  listDiscussions,
+  listPosts,
+  listTags,
+  type Author,
+  type Post,
+} from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
-import type { Post } from "@/lib/api";
+import { formatDate } from "@/lib/content";
 
 type SearchEntry = {
   id: string;
@@ -63,44 +60,6 @@ const readTimeOptions = [
   { value: "long", label: "Over 12 min" },
 ];
 
-const searchSource = createStaticSource<SearchEntry>([
-  ...posts.map((post) => ({
-    id: `post-${post.slug}`,
-    label: post.title,
-    hint: `${post.readMinutes} min read · ${post.author?.name ?? "Author"}`,
-    href: `/post/${post.slug}`,
-    auxiliaryData: { group: "Articles" },
-  })),
-  ...trendingTags.map((tag) => ({
-    id: `tag-${tag.slug}`,
-    label: `#${tag.slug}`,
-    hint: `${tag.posts} articles · ${tag.description}`,
-    href: `/explore?tag=${tag.slug}`,
-    auxiliaryData: { group: "Tags" },
-  })),
-  ...languages.map((language) => ({
-    id: `lang-${language.slug}`,
-    label: `#${language.slug}`,
-    hint: `${language.posts} articles`,
-    href: `/explore?tag=${language.slug}`,
-    auxiliaryData: { group: "Tags" },
-  })),
-  ...Object.values(authors).map((author) => ({
-    id: `author-${author.id}`,
-    label: author.name,
-    hint: `@${author.handle} · ${author.role}`,
-    href: `/profile/${author.handle}`,
-    auxiliaryData: { group: "People" },
-  })),
-]);
-
-function matchesReadTime(post: Post, bucket: string): boolean {
-  if (bucket === "short") return post.readMinutes < 8;
-  if (bucket === "medium") return post.readMinutes >= 8 && post.readMinutes <= 12;
-  if (bucket === "long") return post.readMinutes > 12;
-  return true;
-}
-
 export default function ExploreClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -111,26 +70,113 @@ export default function ExploreClient() {
   const [sort, setSort] = useState<string>("newest");
   const [readTime, setReadTime] = useState<string>("any");
   const [fetchedPosts, setFetchedPosts] = useState<Post[]>([]);
+  const [fetchedTags, setFetchedTags] = useState<Array<{
+    slug: string;
+    label: string;
+    postCount: number;
+  }>>([]);
+  const [fetchedDiscussions, setFetchedDiscussions] = useState<Array<{
+    id: string;
+    title: string;
+    authorId: string;
+    tagSlugs: string[];
+    replies: number;
+    isAnswered: boolean;
+    activity: string;
+  }>>([]);
+  const [fetchedAuthors, setFetchedAuthors] = useState<Record<string, Author>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    const apiSort = sort === "reactions" ? "trending" : "latest";
-    listPosts({ tag: activeTag ?? undefined, sort: apiSort, page: 1, limit: 100 })
-      .then(({ data }) => {
-        if (!cancelled) setFetchedPosts(data as Post[]);
-      })
-      .catch(() => {
-        if (!cancelled) setFetchedPosts([]);
-      })
-      .finally(() => {
+    const load = async () => {
+      try {
+        // Fetch posts
+        const apiSort = sort === "reactions" ? "trending" : "latest";
+        const postsRes = await listPosts({
+          tag: activeTag ?? undefined,
+          sort: apiSort,
+          page: 1,
+          limit: 100,
+        });
+        const posts = (postsRes.data as Post[]) ?? [];
+        if (!cancelled) setFetchedPosts(posts);
+
+        // Build author map from posts
+        const authorMap: Record<string, Author> = {};
+        for (const post of posts) {
+          if (post.author && !authorMap[post.author.id]) {
+            authorMap[post.author.id] = post.author as Author;
+          }
+        }
+        if (!cancelled) setFetchedAuthors(authorMap);
+
+        // Fetch tags
+        const tagsRes = await listTags({ page: 1, limit: 50 });
+        const tags = (tagsRes.data as any[]) ?? [];
+        if (!cancelled) setFetchedTags(tags);
+
+        // Fetch discussions
+        const discussionsRes = await listDiscussions({ page: 1, limit: 20 });
+        const discussions = (discussionsRes.data as any[] ?? []).map((d) => ({
+          id: d.id,
+          title: d.title,
+          authorId: d.authorId,
+          tagSlugs: d.tagSlugs ?? [],
+          replies: d.replyCount ?? 0,
+          isAnswered: d.isAnswered ?? false,
+          activity: d.activity ?? "",
+        }));
+        if (!cancelled) setFetchedDiscussions(discussions);
+      } catch {
+        // Ignore errors
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    };
+    load();
     return () => {
       cancelled = true;
     };
   }, [activeTag, sort]);
+
+  const searchSource = useMemo(
+    () =>
+      createStaticSource<SearchEntry>(
+        [
+          ...fetchedPosts.map((post) => ({
+            id: `post-${post.slug}`,
+            label: post.title,
+            hint: `${post.readMinutes} min read · ${post.author?.name ?? "Author"}`,
+            href: `/post/${post.slug}`,
+            auxiliaryData: { group: "Articles" },
+          })),
+          ...fetchedTags.map((tag) => ({
+            id: `tag-${tag.slug}`,
+            label: `#${tag.slug}`,
+            hint: `${tag.postCount} articles`,
+            href: `/explore?tag=${tag.slug}`,
+            auxiliaryData: { group: "Tags" },
+          })),
+          ...Object.values(fetchedAuthors).map((author) => ({
+            id: `author-${author.id}`,
+            label: author.name ?? "Author",
+            hint: `@${author.handle ?? author.id} · ${author.role ?? ""}`,
+            href: `/profile/${author.handle ?? author.id}`,
+            auxiliaryData: { group: "People" },
+          })),
+        ],
+      ),
+    [fetchedPosts, fetchedTags, fetchedAuthors],
+  );
+
+  function matchesReadTime(post: Post, bucket: string): boolean {
+    if (bucket === "short") return post.readMinutes < 8;
+    if (bucket === "medium") return post.readMinutes >= 8 && post.readMinutes <= 12;
+    if (bucket === "long") return post.readMinutes > 12;
+    return true;
+  }
 
   const results = useMemo(() => {
     let list = [...fetchedPosts];
@@ -184,11 +230,51 @@ export default function ExploreClient() {
     [fetchedPosts],
   );
 
+  // Build "languages" from post tags
+  const languages = useMemo(() => {
+    const tagCounts: Record<string, number> = {};
+    for (const post of fetchedPosts) {
+      for (const tag of post.tags) {
+        tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
+      }
+    }
+    const total = fetchedPosts.length || 1;
+    return Object.entries(tagCounts)
+      .map(([slug, count]) => ({
+        name: slug.charAt(0).toUpperCase() + slug.slice(1),
+        slug,
+        posts: `${count}`,
+        share: Math.round((count / total) * 100),
+      }))
+      .sort((a, b) => parseInt(b.posts) - parseInt(a.posts));
+  }, [fetchedPosts]);
+
+  // People to follow: authors from posts the user isn't following
+  const peopleToFollow = useMemo(() => {
+    return Object.values(fetchedAuthors)
+      .filter((a) => !followed.has(a.handle))
+      .slice(0, 4);
+  }, [fetchedAuthors, followed]);
+
   const clearTag = () => {
     const url = new URL(window.location.href);
     url.searchParams.delete("tag");
     router.replace(`${url.pathname}${url.search}`, { scroll: false });
   };
+
+  if (loading) {
+    return (
+      <VStack gap={0} className="k-tab-safe min-w-0">
+        <Section variant="transparent" paddingBlock={5} paddingInline={4}>
+          <VStack gap={4} className="min-w-0 py-10">
+            <Text type="supporting" color="secondary" className="text-center">
+              Loading…
+            </Text>
+          </VStack>
+        </Section>
+      </VStack>
+    );
+  }
 
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
@@ -393,8 +479,8 @@ export default function ExploreClient() {
             </Text>
           </VStack>
           <VStack gap={0}>
-            {discussions.map((discussion) => {
-              const author = authors[discussion.authorId];
+            {fetchedDiscussions.map((discussion) => {
+              const author = fetchedAuthors[discussion.authorId];
               return (
                 <HStack
                   key={discussion.id}
@@ -413,9 +499,9 @@ export default function ExploreClient() {
                     </Text>
                     <HStack gap={2} vAlign="center" wrap="wrap">
                       <HStack gap={1.5} vAlign="center">
-                        <Avatar name={author.name} size="xsm" tooltip={false} />
+                        <Avatar name={author?.name ?? "Author"} size="xsm" tooltip={false} />
                         <Text type="supporting" color="secondary">
-                          {author.name}
+                          {author?.name ?? "Author"}
                         </Text>
                       </HStack>
                       <Text type="code" size="2xs" color="secondary">
@@ -442,7 +528,6 @@ export default function ExploreClient() {
                     ) : (
                       <Badge label="Open" variant="neutral" />
                     )}
-                    
                     <Text type="code" size="sm" color="secondary" className="tabular-nums">
                       {discussion.replies} replies
                     </Text>
@@ -465,31 +550,30 @@ export default function ExploreClient() {
             </Text>
           </VStack>
           <Grid columns={{ minWidth: 240, max: 3 }} gap={3} className="min-w-0">
-            {peopleToFollow.map((authorId) => {
-              const author = authors[authorId];
-              const isFollowed = followed.has(authorId);
+            {peopleToFollow.map((author) => {
+              const isFollowed = followed.has(author.handle);
               return (
                 <VStack
-                  key={authorId}
+                  key={author.id}
                   gap={3}
                   paddingInline={4}
                   paddingBlock={4}
                   className="rounded-lg border border-border bg-surface"
                 >
                   <HStack gap={3} vAlign="center" className="min-w-0">
-                    <Link  href={`/profile/${author.handle}`} hasUnderline={false}>
-                      <Avatar name={author.name} size="md" tooltip={false} />
+                    <Link  href={`/profile/${author.handle ?? author.id}`} hasUnderline={false}>
+                      <Avatar name={author.name ?? "Author"} size="md" tooltip={false} />
                     </Link>
                     <VStack gap={0} className="min-w-0">
                       <Link
                         
-                        href={`/profile/${author.handle}`}
+                        href={`/profile/${author.handle ?? author.id}`}
                         color="inherit"
                         hasUnderline={false}
                         maxLines={1}
                       >
                         <Text size="sm" weight="medium">
-                          {author.name}
+                          {author.name ?? "Author"}
                         </Text>
                       </Link>
                       <Text type="code" size="2xs" color="secondary" maxLines={1}>
@@ -505,41 +589,12 @@ export default function ExploreClient() {
                     variant={isFollowed ? "ghost" : "secondary"}
                     size="sm"
                     width="100%"
-                    onClick={() => toggleFollow(authorId)}
+                    onClick={() => toggleFollow(author.handle)}
                   />
                 </VStack>
               );
             })}
           </Grid>
-        </VStack>
-      </Section>
-
-      <Section variant="transparent" paddingBlock={5} paddingInline={4}>
-        <VStack gap={4} className="min-w-0">
-          <HStack justify="between" vAlign="center">
-            <Heading level={2} className="text-lg tracking-tight">
-              Recently published
-            </Heading>
-            <HStack gap={1.5} vAlign="center">
-              <Icon icon={Clock} size="xsm" className="text-secondary" />
-              <Text type="code" size="2xs" color="secondary">
-                Fresh from the community
-              </Text>
-            </HStack>
-          </HStack>
-          <VStack gap={0}>
-            {recent.map((post) => (
-              <PostCard key={post.slug} post={post} hasCover={false} />
-            ))}
-          </VStack>
-          <Divider />
-          <Button
-            label="Browse all tags"
-            variant="secondary"
-            size="sm"
-            href="/tags"
-            
-          />
         </VStack>
       </Section>
     </VStack>

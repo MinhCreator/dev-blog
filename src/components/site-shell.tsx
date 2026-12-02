@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading, TopNavItem } from "@astryxdesign/core/TopNav";
 import { SideNav } from "@astryxdesign/core/SideNav";
@@ -23,7 +23,8 @@ import {
 import { Popover } from "@astryxdesign/core/Popover";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { CommandPalette } from "@astryxdesign/core/CommandPalette";
-import { createStaticSource } from "@astryxdesign/core/Typeahead";
+import { createCombinedSearchSource } from "@/lib/search";
+import type { TypedSearchEntry } from "@/lib/search";
 import { useHotkeys } from "@astryxdesign/core/hooks";
 import {
   Bell,
@@ -48,10 +49,15 @@ import { useColorMode } from "@/components/theme-provider";
 import { useSession, useFollow } from "@/components/session";
 import { AuthForm } from "@/components/auth-form";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
-import { posts, trendingTags } from "@/lib/content";
+import {
+  getTrendingTags,
+  getTrendingTopics,
+  getPopularDevelopers,
+  getWeeklyHighlights,
+} from "@/lib/content-api";
 
 import { matchesHref } from "@/lib/searchParams";
-import { SearchEntry, Notifications } from "@/types/navType";
+import { Notifications } from "@/types/navType";
 import { cn } from "@/lib/utils";
 import {
   NavigationMenu,
@@ -64,75 +70,7 @@ import { SidebarNavItem } from "@/components/ui/sidebar-nav-item";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { Layout } from "@astryxdesign/core/Layout";
 
-const searchEntries: SearchEntry[] = [
-  ...posts.map((post) => ({
-    id: `post-${post.slug}`,
-    label: post.title,
-    description: `${post.readMinutes} min read · #${post.tags[0]}`,
-    href: `/post/${post.slug}`,
-    group: "Articles",
-  })),
-  {
-    id: "page-explore",
-    label: "Explore and search",
-    description: "Find articles, people, and discussions",
-    href: "/explore",
-    group: "Pages",
-  },
-  {
-    id: "page-tags",
-    label: "Browse tags",
-    description: "Every topic on Kernel",
-    href: "/tags",
-    group: "Pages",
-  },
-  {
-    id: "page-write",
-    label: "Write an article",
-    description: "Open the editor",
-    href: "/write",
-    group: "Pages",
-  },
-];
-
-const notifications: Notifications[] = [
-  {
-    id: "n1",
-    actor: "Priya Raman",
-    action: "replied to your comment on",
-    target: "What 300 code reviews taught me about naming",
-    href: "/post/what-three-hundred-code-reviews-taught-me-about-naming",
-    time: "12m",
-    isUnread: true,
-  },
-  {
-    id: "n2",
-    actor: "Kernel",
-    action: "your articles passed",
-    target: "1,000 total reactions",
-    href: "/profile/marachen",
-    time: "1h",
-    isUnread: true,
-  },
-  {
-    id: "n3",
-    actor: "Ada Nwosu",
-    action: "started following you",
-    target: "",
-    href: "/profile/adanwosu",
-    time: "3h",
-    isUnread: true,
-  },
-  {
-    id: "n4",
-    actor: "Kenji Sato",
-    action: "mentioned you in",
-    target: "Is anyone actually happy with their monorepo CI times?",
-    href: "/explore#discussions",
-    time: "1d",
-    isUnread: false,
-  },
-];
+const notifications: Notifications[] = [];
 
 const mainNavItems = [
   { label: "Home", href: "/" },
@@ -151,16 +89,62 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const searchSource = useMemo(
-    () =>
-      createStaticSource(
-        searchEntries.map((entry) => ({
-          ...entry,
-          auxiliaryData: { group: entry.group },
-        })),
-      ),
-    [],
-  );
+  const [fetchedTrendingTags, setFetchedTrendingTags] = useState<
+    Array<{ slug: string; label: string; posts: string; delta: string }>
+  >([]);
+  const [fetchedTrendingTopics, setFetchedTrendingTopics] = useState<
+    Array<{ slug: string; label: string; description: string; posts: string; tone: string }>
+  >([]);
+  const [fetchedPopularDevelopers, setFetchedPopularDevelopers] = useState<
+    Array<{
+      id: string;
+      name: string;
+      handle: string;
+      bio: string | null;
+      avatarUrl: string | null;
+      followers: number;
+      following: number;
+      postCount: number;
+    }>
+  >([]);
+  const [fetchedWeeklyHighlights, setFetchedWeeklyHighlights] = useState<
+    Array<{
+      type: string;
+      label: string;
+      title: string;
+      author: string;
+      slug: string;
+      reactions: number;
+    }>
+  >([]);
+
+  // Allow any page (e.g. /settings) to request opening the sign-in dialog.
+  useEffect(() => {
+    const onRequestSignIn = () => setIsAuthOpen(true);
+    window.addEventListener("devblog:signin", onRequestSignIn);
+    return () => window.removeEventListener("devblog:signin", onRequestSignIn);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      getTrendingTags(5),
+      getTrendingTopics(5),
+      getPopularDevelopers(5),
+      getWeeklyHighlights(3),
+    ]).then(([tags, topics, developers, highlights]) => {
+      if (!cancelled) {
+        setFetchedTrendingTags(tags);
+        setFetchedTrendingTopics(topics);
+        setFetchedPopularDevelopers(developers);
+        setFetchedWeeklyHighlights(highlights);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const searchSource = useMemo(() => createCombinedSearchSource(), []);
   useHotkeys([
     {
       keys: "meta+k",
@@ -304,7 +288,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       {!isCollapsed && (
         <NavigationMenu>
         <NavigationMenuList className="flex flex-col gap-1 p-2">
-          {trendingTags.slice(0, 5).map((tag) => (
+          {fetchedTrendingTags.slice(0, 5).map((tag) => (
             <NavigationMenuItem key={tag.slug}>
               <NavigationMenuTrigger asChild>
                 <SidebarNavItem
@@ -324,6 +308,151 @@ export function SiteShell({ children }: { children: ReactNode }) {
           ))}
         </NavigationMenuList>
       </NavigationMenu>
+      )}
+      {!isCollapsed && fetchedTrendingTopics.length > 0 && (
+        <>
+          <Heading
+            level={3}
+            className={cn(
+              "px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary",
+              isCollapsed && "hidden",
+            )}
+          >
+            Trending topics
+          </Heading>
+          <NavigationMenu>
+            <NavigationMenuList className="flex flex-col gap-1 p-2">
+              {fetchedTrendingTopics.slice(0, 5).map((topic) => (
+                <NavigationMenuItem key={topic.slug}>
+                  <NavigationMenuTrigger asChild>
+                    <SidebarNavItem
+                      href={`/explore?tag=${topic.slug}`}
+                      isActive={isRouteSelected(`/explore?tag=${topic.slug}`)}
+                      className="justify-between"
+                    >
+                      <span className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-medium shrink-0 ${
+                            topic.tone === "blue"
+                              ? "bg-blue-100 text-blue-700"
+                              : topic.tone === "teal"
+                              ? "bg-teal-100 text-teal-700"
+                              : topic.tone === "orange"
+                              ? "bg-orange-100 text-orange-700"
+                              : topic.tone === "purple"
+                              ? "bg-purple-100 text-purple-700"
+                              : topic.tone === "green"
+                              ? "bg-green-100 text-green-700"
+                              : topic.tone === "pink"
+                              ? "bg-pink-100 text-pink-700"
+                              : topic.tone === "yellow"
+                              ? "bg-yellow-100 text-yellow-700"
+                              : "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {topic.label.charAt(0).toUpperCase()}
+                        </span>
+                        {topic.label}
+                      </span>
+                      <Text type="code" size="2xs" color="secondary">
+                        {topic.posts}
+                      </Text>
+                    </SidebarNavItem>
+                  </NavigationMenuTrigger>
+                </NavigationMenuItem>
+              ))}
+            </NavigationMenuList>
+          </NavigationMenu>
+        </>
+      )}
+      {!isCollapsed && fetchedPopularDevelopers.length > 0 && (
+        <>
+          <Heading
+            level={3}
+            className={cn(
+              "px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary",
+              isCollapsed && "hidden",
+            )}
+          >
+            Popular developers
+          </Heading>
+          <NavigationMenu>
+            <NavigationMenuList className="flex flex-col gap-1 p-2">
+              {fetchedPopularDevelopers.slice(0, 5).map((dev) => (
+                <NavigationMenuItem key={dev.id}>
+                  <NavigationMenuTrigger asChild>
+                    <SidebarNavItem
+                      href={`/profile/${dev.handle}`}
+                      isActive={isRouteSelected(`/profile/${dev.handle}`)}
+                      className="justify-between"
+                    >
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Avatar
+                          size="xsm"
+                          src={dev.avatarUrl ?? undefined}
+                          alt={dev.name}
+                          fallbackSrc={dev.name?.charAt(0).toUpperCase() ?? "?"}
+                        />
+                        <span className="flex flex-col min-w-0">
+                          <span className="truncate font-medium">{dev.name}</span>
+                          <Text type="code" size="2xs" color="secondary">
+                            @{dev.handle}
+                          </Text>
+                        </span>
+                      </div>
+                      <Text type="code" size="2xs" color="secondary">
+                        {dev.followers}
+                      </Text>
+                    </SidebarNavItem>
+                  </NavigationMenuTrigger>
+                </NavigationMenuItem>
+              ))}
+            </NavigationMenuList>
+          </NavigationMenu>
+        </>
+      )}
+      {!isCollapsed && fetchedWeeklyHighlights.length > 0 && (
+        <>
+          <Heading
+            level={3}
+            className={cn(
+              "px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary",
+              isCollapsed && "hidden",
+            )}
+          >
+            This week on Kernel
+          </Heading>
+          <NavigationMenu>
+            <NavigationMenuList className="flex flex-col gap-1 p-2">
+              {fetchedWeeklyHighlights.slice(0, 3).map((highlight, index) => (
+                <NavigationMenuItem key={index}>
+                  <NavigationMenuTrigger asChild>
+                    <SidebarNavItem
+                      href={`/post/${highlight.slug}`}
+                      isActive={isRouteSelected(`/post/${highlight.slug}`)}
+                      className="justify-between py-2"
+                    >
+                      <div className="flex flex-col gap-0.5 shrink-0">
+                        <span className="text-xs font-medium text-accent">{highlight.label}</span>
+                        <Text size="sm" weight="medium" className="truncate">
+                          {highlight.title}
+                        </Text>
+                        <HStack gap={1.5} vAlign="center">
+                          <Text type="code" size="2xs" color="secondary">
+                            by {highlight.author}
+                          </Text>
+                          <Text type="code" size="2xs" color="secondary">
+                            {highlight.reactions} reactions
+                          </Text>
+                        </HStack>
+                      </div>
+                    </SidebarNavItem>
+                  </NavigationMenuTrigger>
+                </NavigationMenuItem>
+              ))}
+            </NavigationMenuList>
+          </NavigationMenu>
+        </>
       )}
     </>
   );
@@ -604,15 +733,26 @@ export function SiteShell({ children }: { children: ReactNode }) {
 
       <MobileTabBar onOpenSearch={() => setIsPaletteOpen(true)} />
 
-      <CommandPalette<SearchEntry>
+      <CommandPalette<TypedSearchEntry>
         isOpen={isPaletteOpen}
         onOpenChange={setIsPaletteOpen}
         searchSource={searchSource}
         label="Search Kernel"
-        onValueChange={(value) => {
-          const entry = searchEntries.find((item) => item.id === value);
+        onValueChange={(value: string) => {
           setIsPaletteOpen(false);
-          if (entry) router.push(entry.href);
+          // Look up the entry by ID from the search source's last results
+          // The search source is async, so we need to trigger a search to get the item
+          // For simplicity, we'll navigate directly using the known URL patterns
+          // The ID format is: post-{slug}, tag-{slug}, user-{handle}, discussion-{id}
+          if (value.startsWith("post-")) {
+            router.push(`/post/${value.slice(5)}`);
+          } else if (value.startsWith("tag-")) {
+            router.push(`/explore?tag=${value.slice(4)}`);
+          } else if (value.startsWith("user-")) {
+            router.push(`/profile/${value.slice(5)}`);
+          } else if (value.startsWith("discussion-")) {
+            router.push(`/discussions/${value.slice(11)}`);
+          }
         }}
         renderItem={(item) => (
           <VStack gap={0.5}>
@@ -620,7 +760,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
               {item.label}
             </Text>
             <Text type="supporting" color="secondary">
-              {item.description}
+              {item.auxiliaryData?.description}
             </Text>
           </VStack>
         )}

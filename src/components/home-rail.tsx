@@ -1,7 +1,7 @@
 "use client";
 
 import NextLink from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Link } from "@astryxdesign/core/Link";
@@ -21,13 +21,13 @@ import {
 import { Eyebrow } from "@/components/eyebrow";
 import { useFollow } from "@/components/session";
 import {
-  authors,
-  peopleToFollow,
-  topContributors,
-  trendingTags,
-  weeklyHighlights,
-} from "@/lib/content";
+  listPosts,
+  listTags,
+  type Author,
+  type Post,
+} from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
+import { formatDate } from "@/lib/content";
 
 type HomeRailProps = {
   activeTag?: string;
@@ -38,6 +38,107 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
   const { followed, toggleFollow } = useFollow();
   const [email, setEmail] = useState("");
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [fetchedPosts, setFetchedPosts] = useState<Post[]>([]);
+  const [fetchedTags, setFetchedTags] = useState<Array<{
+    slug: string;
+    label: string;
+    postCount: number;
+  }>>([]);
+  const [fetchedAuthors, setFetchedAuthors] = useState<Record<string, Author>>({});
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const load = async () => {
+      try {
+        const [postsRes, tagsRes] = await Promise.all([
+          listPosts({ page: 1, limit: 100 }),
+          listTags({ page: 1, limit: 50 }),
+        ]);
+        const posts = (postsRes.data as Post[]) ?? [];
+        if (!cancelled) setFetchedPosts(posts);
+
+        const authorMap: Record<string, Author> = {};
+        for (const post of posts) {
+          if (post.author && !authorMap[post.author.id]) {
+            authorMap[post.author.id] = post.author as Author;
+          }
+        }
+        if (!cancelled) setFetchedAuthors(authorMap);
+
+        const tags = (tagsRes.data as any[]) ?? [];
+        if (!cancelled) setFetchedTags(tags);
+      } catch {
+        // Ignore errors
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <VStack gap={0} className="min-h-full min-w-0">
+        <VStack gap={4} paddingInline={5} paddingBlock={5} className="border-b border-border">
+          <Text type="supporting" color="secondary" className="text-center py-4">
+            Loading…
+          </Text>
+        </VStack>
+      </VStack>
+    );
+  }
+
+  // Derived data from posts
+  const trendingTags = fetchedTags
+    .slice(0, 5)
+    .map((tag) => ({
+      slug: tag.slug,
+      label: tag.label,
+      posts: `${tag.postCount}`,
+      delta: "+0%",
+    }));
+
+  const topContributors = Object.values(fetchedAuthors)
+    .map((author) => {
+      const postsByAuthor = fetchedPosts.filter((p) => p.author?.id === author.id);
+      const points = postsByAuthor.reduce((sum, p) => sum + p.reactions, 0);
+      return { authorId: author.id, points, author };
+    })
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 5);
+
+  const peopleToFollow = Object.values(fetchedAuthors)
+    .filter((a) => !followed.has(a.handle))
+    .slice(0, 4);
+
+  const weeklyHighlights = [
+    ...(fetchedPosts.find((p) => p.isFeatured)
+      ? [{
+          label: "Featured article",
+          detail: `${(fetchedPosts.find((p) => p.isFeatured) as Post).title} by ${(fetchedPosts.find((p) => p.isFeatured) as Post).author?.name ?? "an author"}`,
+          href: `/post/${(fetchedPosts.find((p) => p.isFeatured) as Post).slug}`,
+        }]
+      : []),
+    ...(fetchedPosts.find((p) => p.isStaffPick && !p.isFeatured)
+      ? [{
+          label: "Staff pick",
+          detail: (fetchedPosts.find((p) => p.isStaffPick && !p.isFeatured) as Post).title,
+          href: `/post/${(fetchedPosts.find((p) => p.isStaffPick && !p.isFeatured) as Post).slug}`,
+        }]
+      : []),
+    ...(fetchedPosts.length > 0
+      ? [{
+          label: "Most reacted",
+          detail: `${[...fetchedPosts].sort((a, b) => b.reactions - a.reactions)[0].title} — ${[...fetchedPosts].sort((a, b) => b.reactions - a.reactions)[0].reactions} reactions`,
+          href: `/post/${[...fetchedPosts].sort((a, b) => b.reactions - a.reactions)[0].slug}`,
+        }]
+      : []),
+  ];
 
   return (
     <VStack gap={0} className="min-h-full min-w-0">
@@ -122,26 +223,24 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         </HStack>
 
         <VStack gap={3}>
-          {peopleToFollow.map((authorId) => {
-            const author = authors[authorId];
-            const isFollowed = followed.has(authorId);
-
+          {peopleToFollow.map((author) => {
+            const isFollowed = followed.has(author.handle ?? author.id);
             return (
-              <HStack key={authorId} gap={2} justify="between" vAlign="center">
+              <HStack key={author.id} gap={2} justify="between" vAlign="center">
                 <HStack gap={2} vAlign="center" className="min-w-0">
-                  <Link  href={`/profile/${author.handle}`} hasUnderline={false}>
-                    <Avatar name={author.name} size="sm" tooltip={false} />
+                  <Link  href={`/profile/${author.handle ?? author.id}`} hasUnderline={false}>
+                    <Avatar name={author.name ?? "Author"} size="sm" tooltip={false} />
                   </Link>
                   <VStack gap={0} className="min-w-0">
                     <Link
                       
-                      href={`/profile/${author.handle}`}
+                      href={`/profile/${author.handle ?? author.id}`}
                       color="inherit"
                       hasUnderline={false}
                       maxLines={1}
                     >
                       <Text size="sm" weight="medium">
-                        {author.name}
+                        {author.name ?? "Author"}
                       </Text>
                     </Link>
                     <Text type="code" size="2xs" color="secondary" maxLines={1}>
@@ -154,7 +253,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
                   variant={isFollowed ? "ghost" : "secondary"}
                   size="sm"
                   tooltip={isFollowed ? "Unfollow" : `Follow ${author.name}`}
-                  onClick={() => toggleFollow(authorId)}
+                  onClick={() => toggleFollow(author.handle)}
                 />
               </HStack>
             );
@@ -177,7 +276,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         </Text>
         <VStack gap={0}>
           {topContributors.map((contributor, index) => {
-            const author = authors[contributor.authorId];
+            const author = contributor.author;
             return (
               <HStack
                 key={contributor.authorId}
@@ -192,13 +291,13 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
                   </Text>
                   <Link
                     
-                    href={`/profile/${author.handle}`}
+                    href={`/profile/${author.handle ?? author.id}`}
                     color="inherit"
                     hasUnderline={false}
                     maxLines={1}
                   >
                     <Text size="sm" weight="medium">
-                      {author.name}
+                      {author.name ?? "Author"}
                     </Text>
                   </Link>
                 </HStack>

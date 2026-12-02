@@ -47,8 +47,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [me, setMe] = useState<Author | null>(null);
   const [loading, setLoading] = useState(true);
-  const [bookmarks, setBookmarks] = useState<Post[]>([]);
-  const [history, setHistory] = useState<Post[]>([]);
+  // Hydrate bookmarks/history from localStorage lazily so we never call
+  // setState synchronously inside an effect (which React flags as cascading renders).
+  const [bookmarks, setBookmarks] = useState<Post[]>(() => {
+    if (typeof localStorage === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(BOOKMARKS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [history, setHistory] = useState<Post[]>(() => {
+    if (typeof localStorage === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(HISTORY_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Restore session on mount: if we have a stored access token, validate it
   // against /auth/me. This survives page refreshes.
@@ -85,19 +103,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  // Load persisted bookmarks and history from localStorage.
-  useEffect(() => {
-    if (typeof localStorage === "undefined") return;
-    try {
-      const savedBookmarks = localStorage.getItem(BOOKMARKS_STORAGE_KEY);
-      if (savedBookmarks) setBookmarks(JSON.parse(savedBookmarks));
-      const savedHistory = localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (savedHistory) setHistory(JSON.parse(savedHistory));
-    } catch {
-      // Ignore corrupt storage.
-    }
   }, []);
 
   // Persist bookmarks whenever they change.

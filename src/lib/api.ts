@@ -8,20 +8,29 @@ import { z } from "zod";
 // Runtime validation schemas (shared request/response shapes)
 // ---------------------------------------------------------------------------
 
-const AuthorSchema = z.object({
-  id: z.string(),
-  name: z.string().nullable(),
-  handle: z.string(),
-  role: z.string(),
-  bio: z.string(),
-  location: z.string(),
-  links: z
-    .object({ github: z.string().nullable(), website: z.string().nullable(), twitter: z.string().nullable() })
-    .nullable(),
-  followers: z.number(),
-  following: z.number(),
-  joined: z.string(),
-});
+const AuthorSchema = z
+  .object({
+    id: z.string(),
+    email: z.string().nullable(),
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
+    name: z.string().nullable(),
+    handle: z.string(),
+    role: z.string(),
+    bio: z.string().nullable(),
+    location: z.string().nullable(),
+    website: z.string().nullable(),
+    github: z.string().nullable(),
+    twitter: z.string().nullable(),
+    avatarUrl: z.string().nullable(),
+    followers: z.number(),
+    following: z.number(),
+    joined: z.string().nullable(),
+  })
+  .transform(({ github, website, twitter, ...rest }) => ({
+    ...rest,
+    links: { github, website, twitter },
+  }));
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const PostSchema = z.object({
@@ -111,6 +120,7 @@ async function request<T>(
     `${BASE_URL}${String(input).startsWith("/") ? "" : "/"}${input}`,
     {
       ...init,
+      credentials: "include",
       headers,
     } as RequestInit,
   );
@@ -159,7 +169,7 @@ export function authRegister(body: {
 }
 
 export function authMe() {
-  return api.post<{ user: Author; permissions: string[] }>("/auth/me", {});
+  return api.get<{ user: Author; permissions: string[] }>("/auth/me");
 }
 
 export function authRefresh() {
@@ -215,6 +225,38 @@ export function togglePostReaction(id: string, type: "LIKE" | "LOVE") {
   });
 }
 
+export function searchPosts(params: {
+  q: string;
+  tag?: string;
+  sort?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  qs.set("q", params.q);
+  if (params.tag) qs.set("tag", params.tag);
+  if (params.sort) qs.set("sort", params.sort);
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  return api.get<{ data: Post[]; meta: any }>(`/posts/search?${qs}`);
+}
+
+export function getTrendingTags(limit = 10) {
+  return api.get<{ data: Array<{ slug: string; label: string; postCount: number }> }>(`/posts/trending/tags?limit=${limit}`);
+}
+
+export function getTrendingTopics(limit = 10) {
+  return api.get<{ data: Array<{ slug: string; label: string; description: string; postCount: number; tone: string }> }>(`/posts/trending/topics?limit=${limit}`);
+}
+
+export function getPopularDevelopers(limit = 10) {
+  return api.get<{ data: Array<{ id: string; name: string; handle: string; bio: string | null; avatarUrl: string | null; followers: number; following: number; postCount: number }> }>(`/posts/trending/developers?limit=${limit}`);
+}
+
+export function getWeeklyHighlights(limit = 3) {
+  return api.get<{ data: Array<{ type: string; label: string; title: string; author: string; slug: string; reactions: number }> }>(`/posts/trending/weekly?limit=${limit}`);
+}
+
 // ---------------------------------------------------------------------------
 // Tags
 // ---------------------------------------------------------------------------
@@ -231,6 +273,14 @@ export function getTag(slug: string) {
   return api.get<any>(`/tags/${encodeURIComponent(slug)}`);
 }
 
+export function searchTags(params: { q: string; page?: number; limit?: number }) {
+  const qs = new URLSearchParams();
+  qs.set("q", params.q);
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  return api.get<{ data: any[]; meta: any }>(`/tags/search?${qs}`);
+}
+
 // ---------------------------------------------------------------------------
 // Profiles
 // ---------------------------------------------------------------------------
@@ -245,6 +295,14 @@ export function followProfile(handle: string) {
 
 export function unfollowProfile(handle: string) {
   return api.del<any>(`/profiles/${encodeURIComponent(handle)}/follow`);
+}
+
+export function searchProfiles(params: { q: string; page?: number; limit?: number }) {
+  const qs = new URLSearchParams();
+  qs.set("q", params.q);
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  return api.get<{ data: any[]; meta: any }>(`/profiles/search?${qs}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -300,4 +358,12 @@ export function createDiscussion(body: { title: string; tagSlugs: string[] }) {
 
 export function createDiscussionReply(id: string, body: { body: string }) {
   return api.post<any>(`/discussions/${id}/replies`, body);
+}
+
+export function searchDiscussions(params: { q: string; page?: number; limit?: number }) {
+  const qs = new URLSearchParams();
+  qs.set("q", params.q);
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  return api.get<{ data: any[]; meta: any }>(`/discussions/search?${qs}`);
 }

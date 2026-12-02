@@ -25,7 +25,11 @@ export default function SettingsClient() {
         <CoreText color="secondary">
           You must be signed in to access settings.
         </CoreText>
-        <Button label="Sign in" size="sm" onClick={() => {}} />
+        <Button
+          label="Sign in"
+          size="sm"
+          onClick={() => window.dispatchEvent(new Event("devblog:signin"))}
+        />
       </VStack>
     );
   }

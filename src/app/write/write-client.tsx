@@ -43,8 +43,7 @@ import {
   SquarePen,
   Bold as BoldIcon,
 } from "lucide-react";
-import { allTags } from "@/lib/content";
-import { createPost } from "@/lib/api";
+import { listTags, createPost } from "@/lib/api";
 
 type SaveState = "idle" | "saving" | "saved";
 
@@ -156,8 +155,11 @@ export default function WriteClient() {
   const [savedAt, setSavedAt] = useState<string>("10:42");
   const [submitting, setSubmitting] = useState(false);
   const [publishStatus, setPublishStatus] = useState<"idle" | "saved" | "published">("idle");
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<string>("public");
   const [isPublished, setIsPublished] = useState(false);
+  const [tags, setTags] = useState<Array<{ slug: string; label: string }>>([]);
+  const [tagsLoading, setTagsLoading] = useState(true);
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isHydrated = useRef(false);
@@ -182,6 +184,24 @@ export default function WriteClient() {
     }, 900);
     return () => window.clearTimeout(timer);
   }, [title, description, body, activeTags, cover]);
+
+  // Fetch available tags from the API.
+  useEffect(() => {
+    let cancelled = false;
+    listTags({ page: 1, limit: 50 })
+      .then(({ data }) => {
+        if (!cancelled) {
+          setTags((data as any[] ?? []).map((t) => ({ slug: t.slug, label: t.label })));
+          setTagsLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTagsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleTag = useCallback((slug: string) => {
     setActiveTags((current) => {
@@ -230,6 +250,7 @@ export default function WriteClient() {
   const handlePublish = async () => {
     setSubmitting(true);
     setPublishStatus("idle");
+    setPublishError(null);
     try {
       const post = await createPost({
         title,
@@ -243,7 +264,7 @@ export default function WriteClient() {
       setPublishStatus("published");
       router.push(`/post/${post.slug}`);
     } catch (err: any) {
-      alert(err?.message ?? "Publish failed. Try again.");
+      setPublishError(err?.message ?? "Publish failed. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -251,120 +272,6 @@ export default function WriteClient() {
 
   return (
     <VStack gap={0} className="k-tab-safe mx-auto min-w-0 max-w-3xl">
-      {/* Editor top bar */}
-      <HStack
-        justify="between"
-        vAlign="center"
-        wrap="wrap"
-        gap={2}
-        paddingInline={4}
-        paddingBlock={3}
-        className="sticky top-14 z-30 border-b border-border bg-body"
-      >
-        <HStack gap={2} vAlign="center" className="min-w-0">
-          <Button
-            label="Back"
-            icon={<Icon icon={ArrowLeft} size="sm" />}
-            variant="ghost"
-            size="sm"
-            href="/"
-            
-          />
-          <HStack gap={1.5} vAlign="center">
-            {saveState === "saved" ? (
-              <Icon icon={Check} size="xsm" className="text-success" />
-            ) : (
-              <Icon icon={Clock} size="xsm" className="text-secondary" />
-            )}
-            <Text type="code" size="2xs" color="secondary">
-              {saveState === "saving"
-                ? "Saving draft…"
-                : `Draft saved at ${savedAt}`}
-            </Text>
-            {publishStatus === "published" && (
-              <Text type="code" size="2xs" color="accent">
-                Published!
-              </Text>
-            )}
-            {publishStatus === "saved" && !isPublished && (
-              <Text type="code" size="2xs" color="secondary">
-                Draft saved.
-              </Text>
-            )}
-          </HStack>
-        </HStack>
-        <HStack gap={2} vAlign="center">
-          <SegmentedControl
-            label="Editor mode"
-            value={mode}
-            onChange={(value) => setMode(value as "write" | "preview")}
-            size="sm"
-          >
-            <SegmentedControlItem
-              value="write"
-              label="Write"
-              icon={<SquarePen className="h-3.5 w-3.5" strokeWidth={1.8} />}
-            />
-            <SegmentedControlItem
-              value="preview"
-              label="Preview"
-              icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.8} />}
-            />
-          </SegmentedControl>
-          <Popover
-            label="Publishing settings"
-            placement="below"
-            alignment="end"
-            content={
-              <VStack gap={3} paddingInline={4} paddingBlock={4} className="w-72">
-                <Text weight="semibold" size="sm">
-                  Publishing settings
-                </Text>
-                <RadioList label="Visibility" value={visibility} onChange={setVisibility}>
-                  <RadioListItem
-                    value="public"
-                    label="Public"
-                    description="Listed on your profile, tags, and the feed."
-                  />
-                  <RadioListItem
-                    value="unlisted"
-                    label="Unlisted"
-                    description="Only people with the link can read it."
-                  />
-                </RadioList>
-                <Divider />
-                <HStack gap={2} vAlign="center">
-                  <Icon icon={Clock} size="xsm" className="text-secondary" />
-                  <Text type="supporting" color="secondary">
-                    Publishing now. Scheduled posts come to your profile first.
-                  </Text>
-                </HStack>
-              </VStack>
-            }
-          >
-            <Button
-              label="Settings"
-              icon={<Icon icon={Clock} size="sm" />}
-              variant="secondary"
-              size="sm"
-            />
-          </Popover>
-          <Button
-            label={isPublished ? "Published" : "Publish"}
-            icon={<Icon icon={isPublished ? Check : Send} size="sm" />}
-            variant={isPublished ? "secondary" : "primary"}
-            size="sm"
-            isDisabled={!canPublish || isPublished || submitting}
-            tooltip={
-              canPublish
-                ? undefined
-                : "Add a title, description and at least one tag to publish"
-            }
-            onClick={handlePublish}
-          />
-        </HStack>
-      </HStack>
-
       {mode === "write" ? (
         <VStack gap={0} paddingBlock={4}>
           <VStack gap={4} paddingInline={4}>
@@ -388,7 +295,9 @@ export default function WriteClient() {
               value={description}
               onChange={setDescription}
               isLabelHidden
-              status={description.trim().length === 0 ? { type: "error" } : undefined}
+              status={
+                description.trim().length === 0 ? { type: "error" } : undefined
+              }
             />
             {description.trim().length === 0 ? (
               <Text type="supporting" color="secondary" size="2xs">
@@ -489,15 +398,17 @@ export default function WriteClient() {
               Tags · choose up to 5
             </Text>
             <HStack gap={1.5} vAlign="center" wrap="wrap">
-              {allTags.map((tag) => (
-                <ToggleButton
-                  key={tag.slug}
-                  label={`#${tag.slug}`}
-                  isPressed={activeTags.has(tag.slug)}
-                  onPressedChange={() => toggleTag(tag.slug)}
-                  size="sm"
-                />
-              ))}
+              {tagsLoading
+                ? null
+                : tags.map((tag) => (
+                    <ToggleButton
+                      key={tag.slug}
+                      label={`#${tag.slug}`}
+                      isPressed={activeTags.has(tag.slug)}
+                      onPressedChange={() => toggleTag(tag.slug)}
+                      size="sm"
+                    />
+                  ))}
             </HStack>
             <Text type="supporting" color="secondary">
               {activeTags.size === 0
@@ -542,7 +453,6 @@ export default function WriteClient() {
               </Text>
             </HStack>
             <Link
-              
               href="/post/the-quiet-architecture"
               color="accent"
               size="sm"
@@ -554,6 +464,132 @@ export default function WriteClient() {
           </VStack>
         </VStack>
       )}
+      {/* Editor top bar */}
+      <HStack
+        justify="between"
+        vAlign="center"
+        wrap="wrap"
+        gap={2}
+        paddingInline={4}
+        paddingBlock={3}
+        className="sticky border-b border-border bg-body rounded-xl"
+      >
+        <HStack gap={2} vAlign="center" className="min-w-0">
+          <Button
+            label="Back"
+            icon={<Icon icon={ArrowLeft} size="sm" />}
+            variant="ghost"
+            size="sm"
+            href="/"
+          />
+          <HStack gap={1.5} vAlign="center">
+            {saveState === "saved" ? (
+              <Icon icon={Check} size="xsm" className="text-success" />
+            ) : (
+              <Icon icon={Clock} size="xsm" className="text-secondary" />
+            )}
+            <Text type="code" size="2xs" color="secondary">
+              {saveState === "saving"
+                ? "Saving draft…"
+                : `Draft saved at ${savedAt}`}
+            </Text>
+            {publishStatus === "published" && (
+              <Text type="code" size="2xs" color="accent">
+                Published!
+              </Text>
+            )}
+            {publishStatus === "saved" && !isPublished && (
+              <Text type="code" size="2xs" color="secondary">
+                Draft saved.
+              </Text>
+            )}
+            {publishError && (
+              <Text type="code" size="2xs" color="secondary">
+                {publishError}
+              </Text>
+            )}
+          </HStack>
+        </HStack>
+        <HStack gap={2} vAlign="center">
+          <SegmentedControl
+            label="Editor mode"
+            value={mode}
+            onChange={(value) => setMode(value as "write" | "preview")}
+            size="sm"
+          >
+            <SegmentedControlItem
+              value="write"
+              label="Write"
+              icon={<SquarePen className="h-3.5 w-3.5" strokeWidth={1.8} />}
+            />
+            <SegmentedControlItem
+              value="preview"
+              label="Preview"
+              icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.8} />}
+            />
+          </SegmentedControl>
+          <Popover
+            label="Publishing settings"
+            placement="below"
+            alignment="end"
+            content={
+              <VStack
+                gap={3}
+                paddingInline={4}
+                paddingBlock={4}
+                className="w-72"
+              >
+                <Text weight="semibold" size="sm">
+                  Publishing settings
+                </Text>
+                <RadioList
+                  label="Visibility"
+                  value={visibility}
+                  onChange={setVisibility}
+                >
+                  <RadioListItem
+                    value="public"
+                    label="Public"
+                    description="Listed on your profile, tags, and the feed."
+                  />
+                  <RadioListItem
+                    value="unlisted"
+                    label="Unlisted"
+                    description="Only people with the link can read it."
+                  />
+                </RadioList>
+                <Divider />
+                <HStack gap={2} vAlign="center">
+                  <Icon icon={Clock} size="xsm" className="text-secondary" />
+                  <Text type="supporting" color="secondary">
+                    Publishing now. Scheduled posts come to your profile first.
+                  </Text>
+                </HStack>
+              </VStack>
+            }
+          >
+            <Button
+              label="Settings"
+              icon={<Icon icon={Clock} size="sm" />}
+              variant="secondary"
+              size="sm"
+            />
+          </Popover>
+          <Button
+            label={isPublished ? "Published" : "Publish"}
+            icon={<Icon icon={isPublished ? Check : Send} size="sm" />}
+            variant={isPublished ? "secondary" : "primary"}
+            size="sm"
+            isDisabled={!canPublish || isPublished || submitting}
+            tooltip={
+              canPublish
+                ? undefined
+                : "Add a title, description and at least one tag to publish"
+            }
+            onClick={handlePublish}
+          />
+        </HStack>
+      </HStack>
     </VStack>
   );
 }
