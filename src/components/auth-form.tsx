@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -8,9 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authLogin, authRegister, type Author } from "@/lib/api";
 import { useSession } from "@/components/session";
-import { X } from "lucide-react";
+import { X, Eye, EyeOff, Check } from "lucide-react";
+import {
+  checkStrength,
+  getStrengthColor,
+  getStrengthText,
+} from "@/lib/strengthChecker";
 import { cn } from "@/lib/utils";
-
 function toAuthor(user: any): Author {
   const name =
     user.name ??
@@ -51,6 +55,16 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
   const [lastName, setLastName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // reveal password
+  const [isVisible, setIsVisible] = useState(false);
+  const toggleVisibility = () => setIsVisible((prevState) => !prevState);
+
+  // check password strength
+  const strength = checkStrength(password);
+
+  const strengthScore = useMemo(() => {
+    return strength.filter((req) => req.met).length;
+  }, [strength]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,14 +114,6 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
       onSubmit={submit}
       className="flex flex-col gap-4 p-6 min-w-0 max-w-md w-full rounded-l bg-[var(--color-background-card)]"
     >
-      {/* <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-semibold leading-none text-[var(--color-text-primary)]">
-          {mode === "signin" ? "Sign in" : "Create account"}
-        </h3>
-        {error && (
-          <p className="text-sm text-[var(--color-text-secondary)]">{error}</p>
-        )}
-      </div> */}
       <div className="flex flex-col gap-0 md:flex-row md:items-center md:justify-between">
         <div>
           <h3 className="text-sm font-semibold leading-none text-[var(--color-text-primary)]">
@@ -119,7 +125,13 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             </p>
           )}
         </div>
-        <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close" className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          aria-label="Close"
+          className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}
+        >
           <X size={25} />
         </Button>
       </div>
@@ -134,38 +146,111 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
+          {mode === "register" && (
+            <>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="firstName">First name</Label>
+                <Input
+                  id="firstName"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="lastName">Last name</Label>
+                <Input
+                  id="lastName"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                />
+              </div>
+            </>
+          )}
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 relative">
           <Label htmlFor="password">Password</Label>
           <Input
             id="password"
-            type="password"
+            type={isVisible ? "text" : "password"}
             placeholder="••••••••"
             value={password}
+            aria-invalid={strengthScore < 5}
+            aria-label="Password"
             onChange={(e) => setPassword(e.target.value)}
             required
           />
+          <button
+            className="absolute inset-y-[2.3rem] end-0 flex items-center z-20 px-2.5 cursor-pointer text-gray-400 rounded-e-md focus:outline-none focus-visible:text-indigo-500 hover:text-indigo-500 transition-colors"
+            type="button"
+            onClick={toggleVisibility}
+            aria-label={isVisible ? "Hide password" : "Show password"}
+            aria-pressed={isVisible}
+            aria-controls="password"
+          >
+            {isVisible ? (
+              <EyeOff size={20} aria-hidden="true" />
+            ) : (
+              <Eye size={20} aria-hidden="true" />
+            )}
+          </button>
+          {/* Password strength progress bar */}
+          <div
+            className={cn(
+              mode === "register" ? "" : "hidden",
+              "h-1 w-full bg-gray-200 rounded-full overflow-hidden mb-4",
+            )}
+            role="progressbar"
+            aria-valuenow={strengthScore}
+            aria-valuemin={0}
+            aria-valuemax={5}
+            aria-label="Password strength"
+          >
+            <div
+              className={`h-full ${getStrengthColor(strengthScore)} transition-all duration-500 ease-out`}
+              style={{ width: `${(strengthScore / 5) * 100}%` }}
+            ></div>
+          </div>
+
+          {/* Password strength description */}
+          <p
+            id="password-strength"
+            className={cn(
+              mode === "register" ? "" : "hidden",
+              "text-sm font-medium text-gray-700 mb-2",
+            )}
+          >
+            {getStrengthText(strengthScore)}. Must contain:
+          </p>
+
+          {/* Password requirements list */}
+          <ul
+            className={cn(mode === "register" ? "" : "hidden", "space-y-1")}
+            aria-label="Password requirements"
+          >
+            {strength.map((req, index) => (
+              <li key={index} className="flex items-center space-x-2">
+                {req.met ? (
+                  <Check
+                    size={16}
+                    className="text-emerald-500"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <X size={16} className="text-gray-400" aria-hidden="true" />
+                )}
+                <span
+                  className={`text-xs ${req.met ? "text-emerald-600" : "text-gray-500"}`}
+                >
+                  {req.text}
+                  <span className="sr-only">
+                    {req.met ? " - Requirement met" : " - Requirement not met"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        {mode === "register" && (
-          <>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="firstName">First name</Label>
-              <Input
-                id="firstName"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="lastName">Last name</Label>
-              <Input
-                id="lastName"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-              />
-            </div>
-          </>
-        )}
+
         <Button
           type="submit"
           variant="default"
