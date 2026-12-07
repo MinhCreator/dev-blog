@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeading } from "@/components/page-heading";
 import { useSession } from "@/components/session";
 import {
   Button,
@@ -13,7 +14,7 @@ import {
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Text as CoreText } from "@astryxdesign/core/Text";
-import { Settings, User, Shield, LogOut } from "lucide-react";
+import { User, Shield, LogOut } from "lucide-react";
 
 export default function SettingsClient() {
   const { user, isSignedIn, logout } = useSession();
@@ -37,13 +38,11 @@ export default function SettingsClient() {
   return (
     <VStack gap={0} className="k-tab-safe mx-auto min-w-0 max-w-2xl">
       <VStack paddingBlock={6} paddingInline={4} className="min-w-0">
-        <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
-          <Icon icon={Settings} size="lg" className="text-accent" />
-          <Heading level={1}>Settings</Heading>
-        </HStack>
-        <CoreText color="secondary" className="mb-4">
-          Manage your account preferences and profile settings.
-        </CoreText>
+        <PageHeading
+          title="Settings"
+          description="Manage your account preferences and profile settings."
+          eyebrow="Account"
+        />
 
         <Divider className="my-6" />
 

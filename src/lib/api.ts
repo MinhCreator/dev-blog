@@ -53,7 +53,7 @@ const PostSchema = z.object({
   body: z.string(),
 });
 
-const CommentSchema: z.ZodType<Comment> = z.lazy(() =>
+const CommentSchema: z.ZodType<Comment, z.ZodTypeDef, unknown> = z.lazy(() =>
   z.object({
     id: z.string(),
     postId: z.string(),

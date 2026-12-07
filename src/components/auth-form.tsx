@@ -112,8 +112,9 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
   return (
     <Form
       onSubmit={submit}
-      className="flex flex-col gap-4 p-6 min-w-0 max-w-md w-full rounded-l bg-[var(--color-background-card)]"
-    >
+      className={
+        "flex flex-col gap-4 p-5 min-w-0 max-w-md w-full rounded-md bg-[var(--color-background-card)] overflow-y-auto"
+      }>
       <div className="flex flex-col gap-0 md:flex-row md:items-center md:justify-between">
         <div>
           <h3 className="text-sm font-semibold leading-none text-[var(--color-text-primary)]">
@@ -130,8 +131,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           size="sm"
           onClick={onClose}
           aria-label="Close"
-          className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}
-        >
+          className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}>
           <X size={25} />
         </Button>
       </div>
@@ -185,8 +185,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             onClick={toggleVisibility}
             aria-label={isVisible ? "Hide password" : "Show password"}
             aria-pressed={isVisible}
-            aria-controls="password"
-          >
+            aria-controls="password">
             {isVisible ? (
               <EyeOff size={20} aria-hidden="true" />
             ) : (
@@ -203,12 +202,10 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             aria-valuenow={strengthScore}
             aria-valuemin={0}
             aria-valuemax={5}
-            aria-label="Password strength"
-          >
+            aria-label="Password strength">
             <div
               className={`h-full ${getStrengthColor(strengthScore)} transition-all duration-500 ease-out`}
-              style={{ width: `${(strengthScore / 5) * 100}%` }}
-            ></div>
+              style={{ width: `${(strengthScore / 5) * 100}%` }}></div>
           </div>
 
           {/* Password strength description */}
@@ -217,16 +214,14 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             className={cn(
               mode === "register" ? "" : "hidden",
               "text-sm font-medium text-gray-700 mb-2",
-            )}
-          >
+            )}>
             {getStrengthText(strengthScore)}. Must contain:
           </p>
 
           {/* Password requirements list */}
           <ul
             className={cn(mode === "register" ? "" : "hidden", "space-y-1")}
-            aria-label="Password requirements"
-          >
+            aria-label="Password requirements">
             {strength.map((req, index) => (
               <li key={index} className="flex items-center space-x-2">
                 {req.met ? (
@@ -239,8 +234,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
                   <X size={16} className="text-gray-400" aria-hidden="true" />
                 )}
                 <span
-                  className={`text-xs ${req.met ? "text-emerald-600" : "text-gray-500"}`}
-                >
+                  className={`text-xs ${req.met ? "text-emerald-600" : "text-gray-500"}`}>
                   {req.text}
                   <span className="sr-only">
                     {req.met ? " - Requirement met" : " - Requirement not met"}
@@ -256,8 +250,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           variant="default"
           size="sm"
           className="w-full"
-          disabled={loading || !email || !password}
-        >
+          disabled={loading || !email || !password}>
           {mode === "signin" ? "Sign in" : "Create account"}
         </Button>
       </div>
@@ -268,8 +261,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           variant="outline"
           size="sm"
           onClick={() => setMode("signin")}
-          disabled={mode === "signin"}
-        >
+          disabled={mode === "signin"}>
           Sign in
         </Button>
       </div>
@@ -279,8 +271,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           variant="outline"
           size="sm"
           onClick={() => setMode("register")}
-          disabled={mode === "register"}
-        >
+          disabled={mode === "register"}>
           Create account
         </Button>
       </div>

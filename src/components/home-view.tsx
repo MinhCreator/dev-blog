@@ -18,6 +18,7 @@ import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import {
   BookmarkCheck,
+  CircleAlert,
   Compass,
   History,
   Sparkles,
@@ -53,6 +54,7 @@ type HomeViewProps = {
   topic?: string;
   page: number;
   followedCount: number;
+  hasLoadError: boolean;
   onChangeTab: (tab: FeedTab) => void;
   onChangePage: (page: number) => void;
   onClearTopic: () => void;
@@ -64,6 +66,7 @@ export default function HomeView({
   topic,
   page,
   followedCount,
+  hasLoadError,
   onChangeTab,
   onChangePage,
   onClearTopic,
@@ -228,6 +231,19 @@ export default function HomeView({
                 />
               ))}
             </VStack>
+          ) : hasLoadError ? (
+            <EmptyState
+              icon={<CircleAlert className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
+              title="The feed couldn’t load"
+              description="We couldn’t reach the article feed. Try again, or explore while we reconnect."
+              actions={
+                <Button
+                  label="Try again"
+                  variant="secondary"
+                  onClick={() => window.location.reload()}
+                />
+              }
+            />
           ) : tab === "following" && followedCount === 0 ? (
             <EmptyState
               icon={<Users className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
@@ -274,19 +290,25 @@ export default function HomeView({
               icon={
                 tab === "history" ? (
                   <History className="h-8 w-8 text-secondary" strokeWidth={1.5} />
-                ) : (
+                ) : tab === "bookmarks" ? (
                   <BookmarkCheck className="h-8 w-8 text-secondary" strokeWidth={1.5} />
+                ) : (
+                  <Compass className="h-8 w-8 text-secondary" strokeWidth={1.5} />
                 )
               }
               title={
                 tab === "history"
                   ? "Your reading history is empty"
-                  : "No bookmarks yet"
+                  : tab === "bookmarks"
+                  ? "No bookmarks yet"
+                  : "No articles yet"
               }
               description={
                 tab === "history"
                   ? "Articles you open will be listed here so you can pick up where you left off."
-                  : "Tap the bookmark icon on any article to save it for later."
+                  : tab === "bookmarks"
+                  ? "Tap the bookmark icon on any article to save it for later."
+                  : "New articles will appear here as developers share what they learn."
               }
               actions={
                 <Button

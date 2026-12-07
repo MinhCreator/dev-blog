@@ -51,6 +51,7 @@ export default function HomeClient() {
 
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   // For bookmarks/history tabs, use session-stored posts instead of the API.
   const storedPosts = tab === "bookmarks" ? bookmarks : history;
@@ -70,10 +71,16 @@ export default function HomeClient() {
       limit: PAGE_SIZE,
     })
       .then(({ data }) => {
-        if (!cancelled) setPosts(data);
+        if (!cancelled) {
+          setPosts(data);
+          setHasLoadError(false);
+        }
       })
       .catch(() => {
-        if (!cancelled) setPosts([]);
+        if (!cancelled) {
+          setPosts([]);
+          setHasLoadError(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -151,6 +158,7 @@ export default function HomeClient() {
             topic={topic}
             page={page}
             followedCount={followed.size}
+            hasLoadError={hasLoadError && tab !== "bookmarks" && tab !== "history"}
             onChangeTab={(next) => setParam("tab", next)}
             onChangePage={setPage}
             onClearTopic={() => setParam("topic", null)}

@@ -74,6 +74,18 @@
       "value": "#111113",
       "source": "token",
       "mode": "dark"
+    },
+    {
+      "thing": "--color-tint-hover",
+      "value": "#E5E7EB",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-tint-hover",
+      "value": "#374151",
+      "source": "token",
+      "mode": "dark"
     }
   ],
   "lifted": [],

@@ -139,6 +139,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
         setFetchedPopularDevelopers(developers);
         setFetchedWeeklyHighlights(highlights);
       }
+    }).catch(() => {
+      if (!cancelled) {
+        setFetchedTrendingTags([]);
+        setFetchedTrendingTopics([]);
+        setFetchedPopularDevelopers([]);
+        setFetchedWeeklyHighlights([]);
+      }
     });
     return () => {
       cancelled = true;
@@ -276,38 +283,37 @@ export function SiteShell({ children }: { children: ReactNode }) {
         </NavigationMenuList>
       </NavigationMenu>
       
-      <Heading
-        level={3}
-        className={cn(
-          "px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary",
-          isCollapsed && "hidden",
-        )}
-      >
-        Popular tags
-      </Heading>
-      {!isCollapsed && (
-        <NavigationMenu>
-        <NavigationMenuList className="flex flex-col gap-1 p-2">
-          {fetchedTrendingTags.slice(0, 5).map((tag) => (
-            <NavigationMenuItem key={tag.slug}>
-              <NavigationMenuTrigger asChild>
-                <SidebarNavItem
-                  href={`/explore?tag=${tag.slug}`}
-                  isActive={isRouteSelected(`/explore?tag=${tag.slug}`)}
-                  className="justify-between"
-                >
-                  <span className="flex items-center gap-2 shrink-0">
-                    #{tag.slug}
-                  </span>
-                  <Text type="code" size="2xs" color="secondary">
-                    {tag.posts}
-                  </Text>
-                </SidebarNavItem>
-              </NavigationMenuTrigger>
-          </NavigationMenuItem>
-          ))}
-        </NavigationMenuList>
-      </NavigationMenu>
+      {!isCollapsed && fetchedTrendingTags.length > 0 && (
+        <>
+          <Heading
+            level={3}
+            className="px-2 pt-4 text-xs font-semibold uppercase tracking-widest text-secondary"
+          >
+            Popular tags
+          </Heading>
+          <NavigationMenu>
+            <NavigationMenuList className="flex flex-col gap-1 p-2">
+              {fetchedTrendingTags.slice(0, 5).map((tag) => (
+                <NavigationMenuItem key={tag.slug}>
+                  <NavigationMenuTrigger asChild>
+                    <SidebarNavItem
+                      href={`/explore?tag=${tag.slug}`}
+                      isActive={isRouteSelected(`/explore?tag=${tag.slug}`)}
+                      className="justify-between"
+                    >
+                      <span className="flex items-center gap-2 shrink-0">
+                        #{tag.slug}
+                      </span>
+                      <Text type="code" size="2xs" color="secondary">
+                        {tag.posts}
+                      </Text>
+                    </SidebarNavItem>
+                  </NavigationMenuTrigger>
+                </NavigationMenuItem>
+              ))}
+            </NavigationMenuList>
+          </NavigationMenu>
+        </>
       )}
       {!isCollapsed && fetchedTrendingTopics.length > 0 && (
         <>
@@ -528,7 +534,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             endContent={
               <>
                 <Button
-                  label="Search articles, tags, people"
+                  label="Search Kernel"
                   icon={<Icon icon={Search} size="sm" />}
                   variant="secondary"
                   size="sm"

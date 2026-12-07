@@ -1,16 +1,17 @@
 "use client";
 
-import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { Eyebrow } from "@/components/eyebrow";
+import { PageHeading } from "@/components/page-heading";
+import { useColorMode } from "@/components/theme-provider";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Divider } from "@astryxdesign/core/Divider";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { Link } from "@astryxdesign/core/Link";
 import { Markdown } from "@astryxdesign/core/Markdown";
 import {
   Popover,
@@ -18,109 +19,41 @@ import {
 import { RadioList } from "@astryxdesign/core/RadioList";
 import { RadioListItem } from "@astryxdesign/core/RadioList";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
-import { Toolbar } from "@astryxdesign/core/Toolbar";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Tooltip } from "@astryxdesign/core/Tooltip";
 import {
   ArrowLeft,
   Check,
   Clock,
-  Code,
   Eye,
-  Heading2,
-  ImagePlus,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
   PenLine,
-  Quote,
   Send,
   SquarePen,
-  Bold as BoldIcon,
 } from "lucide-react";
 import { listTags, createPost } from "@/lib/api";
 
+// CodeMirror needs browser APIs; Next.js only supports this SSR opt-out in Client Components.
+// Source: https://nextjs.org/docs/app/guides/lazy-loading#skipping-ssr
+const MarkdownEditor = dynamic(() => import("@uiw/react-markdown-editor"), {
+  ssr: false,
+  loading: () => (
+    <VStack
+      gap={2}
+      paddingBlock={6}
+      align="center"
+      role="status"
+      aria-busy="true"
+    >
+      <Text type="supporting" color="secondary">
+        Loading Markdown editor…
+      </Text>
+    </VStack>
+  ),
+});
+
 type SaveState = "idle" | "saving" | "saved";
-
-type InsertSpec = {
-  label: string;
-  tooltip: string;
-  icon: React.ReactNode;
-  wrap?: [string, string];
-  block?: string;
-  placeholder: string;
-};
-
-const insertSpecs: InsertSpec[] = [
-  {
-    label: "Heading",
-    tooltip: "Heading",
-    icon: <Heading2 className="h-4 w-4" strokeWidth={1.8} />,
-    block: "## ",
-    placeholder: "heading",
-  },
-  {
-    label: "Bold",
-    tooltip: "Bold",
-    icon: <BoldIcon className="h-4 w-4" strokeWidth={1.8} />,
-    wrap: ["**", "**"],
-    placeholder: "bold text",
-  },
-  {
-    label: "Italic",
-    tooltip: "Italic",
-    icon: <Italic className="h-4 w-4" strokeWidth={1.8} />,
-    wrap: ["*", "*"],
-    placeholder: "italic text",
-  },
-  {
-    label: "Link",
-    tooltip: "Link",
-    icon: <Link2 className="h-4 w-4" strokeWidth={1.8} />,
-    wrap: ["[", "](https://example.com)"],
-    placeholder: "link text",
-  },
-  {
-    label: "Image",
-    tooltip: "Image",
-    icon: <ImagePlus className="h-4 w-4" strokeWidth={1.8} />,
-    wrap: ["![", "](https://picsum.photos/seed/your-image/800/450)"],
-    placeholder: "image alt text",
-  },
-  {
-    label: "Code",
-    tooltip: "Code block",
-    icon: <Code className="h-4 w-4" strokeWidth={1.8} />,
-    wrap: ["\n```ts\n", "\n```\n"],
-    placeholder: "// your code here",
-  },
-  {
-    label: "Quote",
-    tooltip: "Blockquote",
-    icon: <Quote className="h-4 w-4" strokeWidth={1.8} />,
-    block: "> ",
-    placeholder: "a quote worth keeping",
-  },
-  {
-    label: "Bullets",
-    tooltip: "Bullet list",
-    icon: <List className="h-4 w-4" strokeWidth={1.8} />,
-    block: "- ",
-    placeholder: "first item",
-  },
-  {
-    label: "Numbers",
-    tooltip: "Numbered list",
-    icon: <ListOrdered className="h-4 w-4" strokeWidth={1.8} />,
-    block: "1. ",
-    placeholder: "first step",
-  },
-];
 
 const draftSeed = `## Why we rewrote it
 
@@ -161,7 +94,7 @@ export default function WriteClient() {
   const [tags, setTags] = useState<Array<{ slug: string; label: string }>>([]);
   const [tagsLoading, setTagsLoading] = useState(true);
   const router = useRouter();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { resolvedMode } = useColorMode();
   const isHydrated = useRef(false);
 
   // Autosave: debounce any edit into a "saving" then "saved" state.
@@ -227,25 +160,8 @@ export default function WriteClient() {
     }
   }, [coverUrl]);
 
-  const insertMarkdown = useCallback((spec: InsertSpec) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const start = textarea.selectionStart ?? body.length;
-    const end = textarea.selectionEnd ?? body.length;
-    const selected = body.slice(start, end) || spec.placeholder;
-    const insertion = spec.wrap
-      ? `${spec.wrap[0]}${selected}${spec.wrap[1]}`
-      : `${spec.block}${selected}`;
-    const next = `${body.slice(0, start)}${insertion}${body.slice(end)}`;
-    setBody(next);
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const cursor = start + insertion.length;
-      textarea.setSelectionRange(cursor, cursor);
-    });
-  }, [body]);
-
   const canPublish = title.trim().length > 0 && description.trim().length > 0 && activeTags.size > 0;
+  const readMinutes = Math.ceil(body.trim().split(/\s+/).filter(Boolean).length / 200) || 1;
 
   const handlePublish = async () => {
     setSubmitting(true);
@@ -258,7 +174,7 @@ export default function WriteClient() {
         body,
         tags: [...activeTags],
         status: "PUBLISHED",
-        readMinutes: Math.ceil(body.split(/\s+/).length / 200) || 1,
+        readMinutes,
       });
       setIsPublished(true);
       setPublishStatus("published");
@@ -274,6 +190,13 @@ export default function WriteClient() {
     <VStack gap={0} className="k-tab-safe mx-auto min-w-0 max-w-3xl">
       {mode === "write" ? (
         <VStack gap={0} paddingBlock={4}>
+          <VStack paddingInline={4} paddingBlock={3}>
+            <PageHeading
+              title="New article"
+              description="Share a lesson, migration, or tool with the Kernel community."
+              eyebrow="Publishing"
+            />
+          </VStack>
           <VStack gap={4} paddingInline={4}>
             <TextInput
               label="Article title"
@@ -281,29 +204,18 @@ export default function WriteClient() {
               value={title}
               onChange={setTitle}
               size="lg"
-              isLabelHidden
-              status={title.trim().length === 0 ? { type: "error" } : undefined}
+              isRequired
             />
-            {title.trim().length === 0 ? (
-              <Text type="supporting" color="secondary" size="2xs">
-                Title is required
-              </Text>
-            ) : null}
             <TextInput
               label="Short description"
               placeholder="One or two sentences that tell readers what they will learn"
               value={description}
               onChange={setDescription}
-              isLabelHidden
-              status={
-                description.trim().length === 0 ? { type: "error" } : undefined
-              }
+              isRequired
             />
-            {description.trim().length === 0 ? (
-              <Text type="supporting" color="secondary" size="2xs">
-                Description is required
-              </Text>
-            ) : null}
+            <Text type="supporting" color="secondary" size="2xs">
+              A title, short description, and at least one tag are required to publish.
+            </Text>
             <VStack gap={2}>
               <Text
                 type="code"
@@ -352,40 +264,24 @@ export default function WriteClient() {
             </VStack>
           </VStack>
 
-          <VStack paddingBlock={3} paddingInline={4}>
-            <Toolbar
-              label="Formatting"
-              size="sm"
-              dividers={["top", "bottom"]}
-              startContent={insertSpecs.map((spec) => (
-                <Tooltip key={spec.label} content={spec.tooltip}>
-                  <IconButton
-                    label={spec.label}
-                    variant="ghost"
-                    size="sm"
-                    icon={spec.icon}
-                    onClick={() => insertMarkdown(spec)}
-                  />
-                </Tooltip>
-              ))}
-              endContent={
-                <Text type="code" size="2xs" color="secondary">
-                  Markdown
-                </Text>
-              }
-            />
-          </VStack>
-
-          <VStack paddingInline={4}>
-            <TextArea
-              ref={textareaRef}
-              label="Article body"
-              value={body}
-              onChange={setBody}
-              rows={20}
-              placeholder="Write in markdown. Your article renders exactly like it will when published."
-              containerClassName="font-mono text-sm"
-            />
+          <VStack gap={2} paddingInline={4} className="min-w-0">
+            <Text weight="medium">Article body</Text>
+            <section
+              data-color-mode={resolvedMode}
+              className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface"
+            >
+              <MarkdownEditor
+                aria-label="Article body"
+                value={body}
+                onChange={(value) => setBody(value)}
+                onCreateEditor={(view) => {
+                  view.contentDOM.setAttribute("aria-label", "Article body");
+                }}
+                height="480px"
+                enablePreview={false}
+                className="min-w-0"
+              />
+            </section>
           </VStack>
 
           <VStack gap={3} paddingBlock={5} paddingInline={4}>
@@ -418,49 +314,58 @@ export default function WriteClient() {
           </VStack>
         </VStack>
       ) : (
-        <VStack gap={0} paddingBlock={4}>
-          <VStack gap={3} paddingInline={4} paddingBlock={4}>
-            <HStack gap={2} vAlign="center" wrap="wrap">
-              {[...activeTags].map((slug) => (
-                <Badge key={slug} label={`#${slug}`} variant="neutral" />
-              ))}
-            </HStack>
-            <Heading level={1} className="k-balance text-3xl tracking-tight">
-              {title || "Untitled article"}
-            </Heading>
-            {description ? (
-              <Text color="secondary" className="k-pretty text-lg">
-                {description}
-              </Text>
-            ) : null}
-            <Divider className="my-2" />
-          </VStack>
-          <VStack paddingInline={4}>
-            <Markdown
-              contentWidth={720}
-              headingLevelStart={2}
-              className="k-article"
-            >
-              {body}
-            </Markdown>
-          </VStack>
+        <VStack gap={0} paddingBlock={4} className="min-w-0">
+          <article className="min-w-0">
+            <VStack gap={4} paddingInline={4} paddingBlock={4} className="min-w-0">
+              <HStack justify="between" vAlign="center" wrap="wrap" gap={2}>
+                <Eyebrow>Draft preview</Eyebrow>
+                <Text type="code" size="2xs" color="secondary" className="tabular-nums">
+                  Unpublished · {readMinutes} min read
+                </Text>
+              </HStack>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                {[...activeTags].map((slug) => (
+                  <Badge key={slug} label={`#${slug}`} variant="neutral" />
+                ))}
+              </HStack>
+              <Heading level={1} className="k-balance text-3xl tracking-tight">
+                {title || "Untitled article"}
+              </Heading>
+              {description ? (
+                <Text color="secondary" className="k-pretty text-lg">
+                  {description}
+                </Text>
+              ) : null}
+              {coverUrl ? (
+                <VStack className="overflow-hidden rounded-lg border border-border bg-surface">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={coverUrl}
+                    alt="Article cover preview"
+                    className="max-h-96 w-full object-cover"
+                  />
+                </VStack>
+              ) : null}
+              <Divider />
+            </VStack>
+            <VStack paddingInline={4} className="min-w-0">
+              <Markdown
+                contentWidth={720}
+                headingLevelStart={2}
+                className="k-article"
+              >
+                {body}
+              </Markdown>
+            </VStack>
+          </article>
           <VStack paddingBlock={5} paddingInline={4}>
             <Divider className="mb-4" />
             <HStack gap={2} vAlign="center" wrap="wrap">
               <Icon icon={PenLine} size="xsm" className="text-secondary" />
               <Text type="supporting" color="secondary">
-                This is exactly how the article will render on Kernel.
+                This is the reading layout for your article.
               </Text>
             </HStack>
-            <Link
-              href="/post/the-quiet-architecture"
-              color="accent"
-              size="sm"
-              hasUnderline={false}
-              className="mt-2 inline-flex items-center gap-1 font-medium"
-            >
-              See a published example
-            </Link>
           </VStack>
         </VStack>
       )}
@@ -514,7 +419,10 @@ export default function WriteClient() {
           <SegmentedControl
             label="Editor mode"
             value={mode}
-            onChange={(value) => setMode(value as "write" | "preview")}
+            onChange={(value) => {
+              setMode(value as "write" | "preview");
+              document.getElementById("astryx-app-shell-main")?.scrollTo(0, 0);
+            }}
             size="sm"
           >
             <SegmentedControlItem

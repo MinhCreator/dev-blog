@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Search,
 } from "lucide-react";
+import { PageHeading } from "@/components/page-heading";
 import { PostCard } from "@/components/post-card";
 import { Eyebrow } from "@/components/eyebrow";
 import { useFollow } from "@/components/session";
@@ -86,6 +87,7 @@ export default function ExploreClient() {
   }>>([]);
   const [fetchedAuthors, setFetchedAuthors] = useState<Record<string, Author>>({});
   const [loading, setLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,9 +130,12 @@ export default function ExploreClient() {
           isAnswered: d.isAnswered ?? false,
           activity: d.activity ?? "",
         }));
-        if (!cancelled) setFetchedDiscussions(discussions);
+        if (!cancelled) {
+          setFetchedDiscussions(discussions);
+          setHasLoadError(false);
+        }
       } catch {
-        // Ignore errors
+        if (!cancelled) setHasLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -280,15 +285,11 @@ export default function ExploreClient() {
     <VStack gap={0} className="k-tab-safe min-w-0">
       <Section variant="transparent" paddingBlock={5} paddingInline={4}>
         <VStack gap={4} className="min-w-0">
-          <VStack gap={1.5}>
-            <Heading level={1} className="text-2xl tracking-tight">
-              Explore
-            </Heading>
-            <Text color="secondary" maxLines={2} className="k-pretty max-w-2xl">
-              Search every article, tag, and developer on Kernel. Filter by
-              topic, length, and popularity to find exactly what you need.
-            </Text>
-          </VStack>
+          <PageHeading
+            title="Explore"
+            description="Search every article, tag, and developer on Kernel. Filter by topic, length, and popularity to find exactly what you need."
+            eyebrow="Discover"
+          />
 
           <Typeahead<SearchEntry>
             label="Search Kernel"
@@ -341,7 +342,20 @@ export default function ExploreClient() {
       <Section variant="transparent" paddingBlock={4} paddingInline={4}>
         <VStack gap={4} className="min-w-0">
           <Eyebrow hasMarker={false}>Results</Eyebrow>
-          {results.length > 0 ? (
+          {hasLoadError ? (
+            <EmptyState
+              icon={<Search className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
+              title="Explore couldn’t load"
+              description="We couldn’t reach articles and topics. Try again in a moment."
+              actions={
+                <Button
+                  label="Try again"
+                  variant="secondary"
+                  onClick={() => window.location.reload()}
+                />
+              }
+            />
+          ) : results.length > 0 ? (
             <VStack gap={0}>
               {results.map((post) => (
                 <PostCard key={post.slug} post={post} />
@@ -369,7 +383,12 @@ export default function ExploreClient() {
         </VStack>
       </Section>
 
-      <Section variant="transparent" paddingBlock={4} paddingInline={4}>
+      <Section
+        variant="transparent"
+        paddingBlock={4}
+        paddingInline={4}
+        className={trending.length === 0 ? "hidden" : undefined}
+      >
         <VStack gap={4} className="min-w-0">
           <HStack justify="between" vAlign="center">
             <Heading level={2} className="text-lg tracking-tight">
@@ -419,7 +438,12 @@ export default function ExploreClient() {
         </VStack>
       </Section>
 
-      <Section variant="transparent" paddingBlock={4} paddingInline={4}>
+      <Section
+        variant="transparent"
+        paddingBlock={4}
+        paddingInline={4}
+        className={languages.length === 0 ? "hidden" : undefined}
+      >
         <VStack gap={4} className="min-w-0">
           <VStack gap={1}>
             <Heading level={2} className="text-lg tracking-tight">
@@ -467,7 +491,13 @@ export default function ExploreClient() {
         </VStack>
       </Section>
 
-      <Section variant="transparent" paddingBlock={4} paddingInline={4} id="discussions">
+      <Section
+        variant="transparent"
+        paddingBlock={4}
+        paddingInline={4}
+        id="discussions"
+        className={fetchedDiscussions.length === 0 ? "hidden" : undefined}
+      >
         <VStack gap={4} className="min-w-0">
           <VStack gap={1}>
             <Heading level={2} className="text-lg tracking-tight">
@@ -539,7 +569,13 @@ export default function ExploreClient() {
         </VStack>
       </Section>
 
-      <Section variant="transparent" paddingBlock={4} paddingInline={4} id="people">
+      <Section
+        variant="transparent"
+        paddingBlock={4}
+        paddingInline={4}
+        id="people"
+        className={peopleToFollow.length === 0 ? "hidden" : undefined}
+      >
         <VStack gap={4} className="min-w-0">
           <VStack gap={1}>
             <Heading level={2} className="text-lg tracking-tight">

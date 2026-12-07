@@ -160,7 +160,7 @@ export const kernelTheme = {
     "--color-border-emphasized": "light-dark(#d4d4d4, #525252)",
     "--color-skeleton": "light-dark(#d4d4d4, #424245)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
-    "--color-tint-hover": "light-dark(#000000, #ffffff)",
+    "--color-tint-hover": "light-dark(#E5E7EB, #374151)",
     "--color-background-red": "light-dark(#ffc4be, #5b2b28)",
     "--color-border-red": "light-dark(#ffaea7, #fa6762)",
     "--color-icon-red": "light-dark(#76000c, #ff9890)",

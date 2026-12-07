@@ -46,6 +46,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
   }>>([]);
   const [fetchedAuthors, setFetchedAuthors] = useState<Record<string, Author>>({});
   const [loading, setLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,9 +69,12 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         if (!cancelled) setFetchedAuthors(authorMap);
 
         const tags = (tagsRes.data as any[]) ?? [];
-        if (!cancelled) setFetchedTags(tags);
+        if (!cancelled) {
+          setFetchedTags(tags);
+          setHasLoadError(false);
+        }
       } catch {
-        // Ignore errors
+        if (!cancelled) setHasLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -146,7 +150,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         gap={4}
         paddingInline={5}
         paddingBlock={5}
-        className="border-b border-border"
+        className={`border-b border-border ${trendingTags.length === 0 ? "hidden" : ""}`}
       >
         <HStack justify="between" vAlign="center">
           <Eyebrow>Trending topics</Eyebrow>
@@ -207,7 +211,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         gap={4}
         paddingInline={5}
         paddingBlock={5}
-        className="border-b border-border"
+        className={`border-b border-border ${peopleToFollow.length === 0 ? "hidden" : ""}`}
       >
         <HStack justify="between" vAlign="center">
           <Eyebrow>Popular developers</Eyebrow>
@@ -265,7 +269,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         gap={4}
         paddingInline={5}
         paddingBlock={5}
-        className="border-b border-border"
+        className={`border-b border-border ${topContributors.length === 0 ? "hidden" : ""}`}
       >
         <HStack justify="between" vAlign="center">
           <Eyebrow>Top contributors</Eyebrow>
@@ -314,7 +318,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         gap={3}
         paddingInline={5}
         paddingBlock={5}
-        className="border-b border-border"
+        className={`border-b border-border ${weeklyHighlights.length === 0 ? "hidden" : ""}`}
       >
         <Eyebrow>This week on Kernel</Eyebrow>
         <VStack gap={3}>
@@ -340,6 +344,24 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
           ))}
         </VStack>
       </VStack>
+
+      {hasLoadError ? (
+        <VStack
+          gap={2}
+          paddingInline={5}
+          paddingBlock={5}
+          className="border-b border-border"
+          role="status"
+        >
+          <Eyebrow>Community updates</Eyebrow>
+          <Text type="supporting" color="secondary" className="k-pretty">
+            Topics and member activity aren’t available right now.
+          </Text>
+          <Link href="/explore" color="accent" size="sm" hasUnderline={false}>
+            Browse articles
+          </Link>
+        </VStack>
+      ) : null}
 
       <VStack gap={3} paddingInline={5} paddingBlock={5}>
         <Eyebrow>Weekly digest</Eyebrow>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
-import { Heading } from "@astryxdesign/core/Heading";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
@@ -13,6 +13,7 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { MessageSquare, CheckCircle2 } from "lucide-react";
+import { PageHeading } from "@/components/page-heading";
 import {
   createDiscussion,
   getProfile,
@@ -41,6 +42,7 @@ export default function DiscussionsPage() {
   const [discussions, setDiscussions] = useState<DiscussionItem[]>([]);
   const [authors, setAuthors] = useState<Record<string, Author>>({});
   const [loading, setLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,14 +79,22 @@ export default function DiscussionsPage() {
             activity: d.activity ?? "",
           }),
         );
-        if (!cancelled) setDiscussions(items);
+        if (!cancelled) {
+          setDiscussions(items);
+          setHasLoadError(false);
+        }
 
         // Collect unique authorIds from discussions
         const authorIds = [...new Set(items.map((d) => d.authorId))];
 
         // Fetch posts to build authorId -> handle map (posts include full author objects)
-        const { data: postsData } = await listPosts({ page: 1, limit: 100 });
-        const posts = (postsData as Post[]) ?? [];
+        let posts: Post[] = [];
+        try {
+          const { data: postsData } = await listPosts({ page: 1, limit: 100 });
+          posts = (postsData as Post[]) ?? [];
+        } catch {
+          // Keep the discussion list visible if author enrichment is unavailable.
+        }
         const authorIdToHandle: Record<string, string> = {};
         for (const post of posts) {
           if (post.author && !authorIdToHandle[post.author.id]) {
@@ -109,7 +119,7 @@ export default function DiscussionsPage() {
         }
         if (!cancelled) setAuthors(authorMap);
       } catch {
-        // Ignore load errors
+        if (!cancelled) setHasLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -124,19 +134,20 @@ export default function DiscussionsPage() {
     <Layout height="fill" padding={0} content={
       <LayoutContent padding={4}>
         <VStack gap={4} className="min-w-0">
-          <HStack justify="between" vAlign="center" wrap="wrap">
-            <VStack gap={1}>
-              <Heading level={1} className="text-2xl tracking-tight">Discussions</Heading>
-              <Text type="supporting" color="secondary">Ask, argue, and learn with the community. Best threads rise to the top.</Text>
-            </VStack>
-            <Button
-              label={createOpen ? "Cancel" : "Start a discussion"}
-              icon={<Icon icon={MessageSquare} size="sm" />}
-              variant={createOpen ? "ghost" : "primary"}
-              size="sm"
-              onClick={() => setCreateOpen(!createOpen)}
-            />
-          </HStack>
+          <PageHeading
+            title="Discussions"
+            description="Ask, argue, and learn with the community. Best threads rise to the top."
+            eyebrow="Community"
+            actions={
+              <Button
+                label={createOpen ? "Cancel" : "Start a discussion"}
+                icon={<Icon icon={MessageSquare} size="sm" />}
+                variant={createOpen ? "ghost" : "primary"}
+                size="sm"
+                onClick={() => setCreateOpen(!createOpen)}
+              />
+            }
+          />
           {createOpen && (
             <VStack gap={2} className="min-w-0 max-w-lg">
               {error && <Text color="secondary" size="sm">{error}</Text>}
@@ -167,9 +178,33 @@ export default function DiscussionsPage() {
           )}
           <Divider />
           {loading ? (
-            <VStack gap={3} className="min-w-0 py-10">
+            <VStack gap={3} className="min-w-0 py-10" role="status" aria-busy="true">
               <Text type="supporting" color="secondary" className="text-center">Loading discussions…</Text>
             </VStack>
+          ) : hasLoadError ? (
+            <EmptyState
+              title="Discussions couldn’t load"
+              description="We couldn’t reach the discussion list. Try again in a moment."
+              actions={
+                <Button
+                  label="Try again"
+                  variant="secondary"
+                  onClick={() => window.location.reload()}
+                />
+              }
+            />
+          ) : discussions.length === 0 ? (
+            <EmptyState
+              title="Start the first discussion"
+              description="Ask a focused question or share a problem you’re working through. The community can help you move forward."
+              actions={
+                <Button
+                  label="Start a discussion"
+                  variant="primary"
+                  onClick={() => setCreateOpen(true)}
+                />
+              }
+            />
           ) : (
             <VStack gap={3} className="min-w-0">
               {discussions.map((d) => {

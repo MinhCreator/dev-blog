@@ -11,6 +11,7 @@
 !.yarn/releases
 !.yarn/versions
 /backend
+/blog-backend
 # testing
 /coverage
 

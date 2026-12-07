@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 A Next.js 16 App Router developer community platform ("Kernel") for technical articles, tutorials, open-source write-ups, and discussions. Built with React 19, TypeScript, Tailwind CSS 4, and the Astryx design system (v0.7.17). Package manager: bun 1.4.4. Source repo: github.com/MinhCreator/dev-blog (Vercel).
 
-The frontend consumes the separate **Kernel Blog API** backend (`/home/minhcreator/workdir/dev-blog/backend`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. It calls `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api`) via a Zod-validated fetch client in `src/lib/api.ts`. Auth is JWT access/refresh (HttpOnly cookie on the backend; the frontend stores the access token in `localStorage` under `devblog_access_token` and sends it as `Authorization: Bearer`).
+The frontend consumes the separate **Kernel Blog API** backend (`/home/minhcreator/workdir/dev-blog/blog-backend`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. It calls `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api`) via a Zod-validated fetch client in `src/lib/api.ts`. Auth is JWT access/refresh (HttpOnly cookie on the backend; the frontend stores the access token in `localStorage` under `devblog_access_token` and sends it as `Authorization: Bearer`).
 
 ## Tech stack (frontend)
 
@@ -109,14 +109,14 @@ Types exported: `Author`, `Post`, `Comment`.
 
 ## Backend (separate project — do not conflate)
 
-`backend/` is a separate "Kernel Blog API" project (Express 5 + Prisma ORM v7 + PostgreSQL) serving this frontend. It exposes a REST API under `/api` and `/api/v1` for posts, tags, comments, discussions, profiles, and image uploads, reusing auth (JWT access/refresh cookies), rate-limiting, audit, and notification infrastructure. Legacy WMS domain modules are retained but not mounted.
+`blog-backend/` is a separate "Kernel Blog API" project (Express 5 + Prisma ORM v7 + PostgreSQL) serving this frontend. It exposes a REST API under `/api` and `/api/v1` for posts, tags, comments, discussions, profiles, and image uploads, reusing auth (JWT access/refresh cookies), rate-limiting, audit, and notification infrastructure.
 
-`/backend` was removed from the root `.gitignore`, so it is now untracked rather than ignored. It has its own `AGENTS.md`, `package.json`, `prisma/schema.prisma`, tests, `.agents/skills`, and ADRs in `backend/docs/adr/` — see `backend/AGENTS.md` for full backend conventions, commands, data model, and API reference. It is not part of the Next.js frontend build/deploy.
+`/blog-backend` was removed from the root `.gitignore`, so it is now untracked rather than ignored. It has its own `AGENTS.md`, `package.json`, `prisma/schema.prisma`, tests, `.agents/skills`, and ADRs in `blog-backend/docs/adr/` — see `blog-backend/AGENTS.md` for full backend conventions, commands, data model, and API reference. It is not part of the Next.js frontend build/deploy.
 
 ## Known issues (from report/full-review.md)
 
 - The frontend is largely backed by hardcoded mock data (`src/lib/content.ts`) rather than the backend API; auth is not wired to the cookie-based backend. The app cannot authenticate, create posts, or persist user actions in production today.
-- Backend `/posts/me` route is unreachable due to routing order (`/:slug` defined before `/me`).
+- Backend `/posts/me` route is reachable (defined before `/:slug` in `src/posts/router.js`).
 
 <!-- ASTRYX:START -->
 Astryx v0.7.17 · 174 components

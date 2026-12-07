@@ -103,7 +103,7 @@ export default function ProfileClient({ author }: { author: Author }) {
       {/* Cover band */}
       <StackItem className="relative h-32 w-full shrink-0 bg-accent-muted md:h-40">
         {isOwnProfile && (
-          <Button label="Change cover" variant="secondary" size="sm" className="absolute right-3 top-3" />
+          <Button label="Change cover" variant="secondary" size="sm" isDisabled className="absolute right-3 top-3" />
         )}
       </StackItem>
 
@@ -119,7 +119,7 @@ export default function ProfileClient({ author }: { author: Author }) {
               <StackItem className="relative rounded-full border-4 border-body bg-surface">
                 <Avatar name={author.name ?? undefined} size="xl" tooltip={false} />
                 {isOwnProfile && (
-                  <Button label="Change avatar" variant="secondary" size="sm" className="absolute -bottom-2 left-1/2 -translate-x-1/2" />
+                  <Button label="Change avatar" variant="secondary" size="sm" isDisabled className="absolute -bottom-2 left-1/2 -translate-x-1/2" />
                 )}
               </StackItem>
               <VStack gap={1} className="min-w-0 flex-1 pt-3">
