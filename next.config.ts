@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  productionBrowserSourceMaps: false,
+  experimental: {
+    serverSourceMaps: false,
+  },
+  enablePrerenderSourceMaps: false,
   turbopack: {
     rules: {
       "*.css": {

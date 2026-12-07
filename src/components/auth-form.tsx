@@ -32,6 +32,7 @@ function toAuthor(user: any): Author {
     bio: user.bio ?? "",
     location: user.location ?? "",
     avatarUrl: user.avatarUrl ?? null,
+    coverUrl: user.coverUrl ?? null,
     links: {
       github: user.github ?? user.links?.github ?? null,
       website: user.website ?? user.links?.website ?? null,

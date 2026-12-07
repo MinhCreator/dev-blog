@@ -23,6 +23,7 @@ const AuthorSchema = z
     github: z.string().nullable(),
     twitter: z.string().nullable(),
     avatarUrl: z.string().nullable(),
+    coverUrl: z.string().nullable(),
     followers: z.number(),
     following: z.number(),
     joined: z.string().nullable(),
@@ -305,6 +306,14 @@ export function searchProfiles(params: { q: string; page?: number; limit?: numbe
   return api.get<{ data: any[]; meta: any }>(`/profiles/search?${qs}`);
 }
 
+export function updateUser(id: string, body: any) {
+  return api.patch<any>(`/users/${encodeURIComponent(id)}`, body);
+}
+
+export function updateMe(body: any) {
+  return api.patch<any>("/users/me", body);
+}
+
 // ---------------------------------------------------------------------------
 // Comments
 // ---------------------------------------------------------------------------
@@ -327,6 +336,66 @@ export function toggleCommentReaction(id: string, type: "LIKE" | "LOVE" = "LIKE"
   return api.post<{ action: string; type: string }>(`/comments/${id}/reactions`, {
     type,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Uploads (presigned direct-to-R2 image uploads)
+// ---------------------------------------------------------------------------
+
+export interface PresignedImage {
+  id: string;
+  status: string;
+  purpose: string;
+  mime: string;
+  sizeBytes: number;
+  storagePath: string;
+  expiresAt: string;
+  uploadUrl: string;
+  expiresIn: number;
+  headers: Record<string, string>;
+}
+
+export function presignImage(body: {
+  purpose: string;
+  contentType: string;
+  sizeBytes: number;
+  entityType?: string;
+  entityId?: string;
+  width?: number;
+  height?: number;
+}) {
+  return api.post<PresignedImage>("/uploads/images/presign", body);
+}
+
+export function confirmImage(id: string) {
+  return api.post<{ status: string; confirmedAt: string | null }>(
+    `/uploads/images/${encodeURIComponent(id)}/confirm`,
+    {},
+  );
+}
+
+/** Resolves the presigned GET (content) URL for a completed upload. Follows the 302 redirect. */
+export async function getImageContentUrl(id: string): Promise<string> {
+  const res = await fetch(
+    `${BASE_URL}/uploads/images/${encodeURIComponent(id)}/content`,
+    {
+      method: "GET",
+      credentials: "include",
+      redirect: "manual",
+      headers: accessToken
+        ? { Authorization: `Bearer ${accessToken}` }
+        : undefined,
+    },
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.error?.message || `Request failed ${res.status}`);
+  }
+  const location = res.headers.get("location");
+  if (!location) {
+    throw new Error("No content URL returned for image");
+  }
+  return location;
 }
 
 // ---------------------------------------------------------------------------

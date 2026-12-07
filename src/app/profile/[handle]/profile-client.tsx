@@ -1,7 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -27,7 +26,15 @@ import { siGithub, siX } from "simple-icons";
 import { PostCard } from "@/components/post-card";
 import { Eyebrow } from "@/components/eyebrow";
 import { useFollow, useSession } from "@/components/session";
-import { listPosts, type Author, type Post } from "@/lib/api";
+import {
+  confirmImage,
+  getImageContentUrl,
+  listPosts,
+  presignImage,
+  type Author,
+  type Post,
+  updateMe,
+} from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
 
 const contributionWeeks = [
@@ -65,6 +72,58 @@ export default function ProfileClient({ author }: { author: Author }) {
 
   const [authorPosts, setAuthorPosts] = useState<Post[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
+  const [profile, setProfile] = useState<Author>(author);
+  const [uploading, setUploading] = useState<"avatar" | "cover" | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const coverFileInputRef = useRef<HTMLInputElement>(null);
+  const avatarFileInputRef = useRef<HTMLInputElement>(null);
+
+  async function uploadImage(kind: "avatar" | "cover", file: File) {
+    setUploading(kind);
+    setUploadError(null);
+    try {
+      const purpose = kind === "avatar" ? "AVATAR" : "POST_COVER";
+      const { id: uploadId, uploadUrl } = await presignImage({
+        purpose,
+        contentType: file.type,
+        sizeBytes: file.size,
+        entityType: "PROFILE",
+        entityId: author.id,
+      });
+
+      // 2. PUT the bytes directly to R2 (exact Content-Type from the presign).
+      await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+
+      // 3. Confirm the upload so it is marked COMPLETED.
+      await confirmImage(uploadId);
+
+      // 4. Resolve the signed content URL.
+      const imageUrl = await getImageContentUrl(uploadId);
+
+      // 5. Persist the URL on the user record (self-service /users/me).
+      const field = kind === "avatar" ? "avatarUrl" : "coverUrl";
+      const updated = await updateMe({ [field]: imageUrl });
+      setProfile((prev) => ({ ...prev, [field]: updated[field] }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setUploadError(message || `Failed to update ${kind}.`);
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  function pickFile(kind: "avatar" | "cover") {
+    setUploadError(null);
+    if (kind === "cover") {
+      coverFileInputRef.current?.click();
+    } else {
+      avatarFileInputRef.current?.click();
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -101,11 +160,44 @@ export default function ProfileClient({ author }: { author: Author }) {
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
       {/* Cover band */}
-      <StackItem className="relative h-32 w-full shrink-0 bg-accent-muted md:h-40">
-        {isOwnProfile && (
-          <Button label="Change cover" variant="secondary" size="sm" isDisabled className="absolute right-3 top-3" />
+      <StackItem className="relative h-32 w-full shrink-0 bg-accent-muted md:h-40 overflow-hidden">
+        {profile.coverUrl && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={profile.coverUrl}
+              alt={`Cover photo for ${profile.name ?? profile.handle}`}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          </>
         )}
+        {isOwnProfile && (
+          <Button
+            label="Change cover"
+            variant="secondary"
+            size="sm"
+            isDisabled={uploading === "cover"}
+            onClick={() => pickFile("cover")}
+            className="absolute right-3 top-3"
+          />
+        )}
+        <input
+          ref={coverFileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/avif"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) uploadImage("cover", file);
+            e.target.value = "";
+          }}
+        />
       </StackItem>
+      {uploadError && (
+        <Text type="code" size="2xs" color="secondary" className="mt-1">
+          {uploading === "avatar" ? "Avatar: " : "Cover: "}{uploadError}
+        </Text>
+      )}
 
       <Section variant="transparent" paddingBlock={4} paddingInline={4}>
         <VStack gap={5} className="min-w-0">
@@ -117,10 +209,33 @@ export default function ProfileClient({ author }: { author: Author }) {
               className="min-w-0 -mt-14 md:-mt-16"
             >
               <StackItem className="relative rounded-full border-4 border-body bg-surface">
-                <Avatar name={author.name ?? undefined} size="xl" tooltip={false} />
+                <Avatar
+                  src={profile.avatarUrl ?? undefined}
+                  name={profile.name ?? undefined}
+                  size="xl"
+                  tooltip={false}
+                />
                 {isOwnProfile && (
-                  <Button label="Change avatar" variant="secondary" size="sm" isDisabled className="absolute -bottom-2 left-1/2 -translate-x-1/2" />
+                  <Button
+                    label="Change avatar"
+                    variant="secondary"
+                    size="sm"
+                    isDisabled={uploading === "avatar"}
+                    onClick={() => pickFile("avatar")}
+                    className="absolute -bottom-2 left-1/2 -translate-x-1/2"
+                  />
                 )}
+                <input
+                  ref={avatarFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/avif"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadImage("avatar", file);
+                    e.target.value = "";
+                  }}
+                />
               </StackItem>
               <VStack gap={1} className="min-w-0 flex-1 pt-3">
                 <HStack gap={2} vAlign="center" wrap="wrap">
