@@ -89,12 +89,13 @@ export interface Comment {
 
 // ---------------------------------------------------------------------------
 // HTTP client
+//
+// All client requests go to a same-origin proxy (/api/proxy/*) that forwards
+// to the server-only BACKEND_URL. This keeps the real backend origin and the
+// concrete API paths out of the browser bundle / source maps.
 // ---------------------------------------------------------------------------
 
-const BASE_URL =
-  typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL
-    ? process.env.NEXT_PUBLIC_API_URL
-    : "http://localhost:3000/api";
+const BASE_URL = "/api/proxy";
 
 let accessToken: string | null = null;
 
