@@ -1,7 +1,5 @@
 "use client";
 
-import NextLink from "next/link";
-import Image from "next/image";
 import { useMemo } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -17,21 +15,21 @@ import { Pagination } from "@astryxdesign/core/Pagination";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import {
+  ArrowUpRight,
   BookmarkCheck,
   CircleAlert,
   Compass,
+  Heart,
   History,
+  PenLine,
   Sparkles,
   Users,
   X,
 } from "lucide-react";
 import { PostCard } from "@/components/post-card";
+import { ArticleCover } from "@/components/article-cover";
 import { Eyebrow } from "@/components/eyebrow";
-import {
-  formatDate,
-  coverUrl,
-  communityNotes,
-} from "@/lib/content";
+import { formatDate, communityNotes } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 import type { Post } from "@/lib/api";
 
@@ -83,22 +81,57 @@ export default function HomeView({
 
   return (
     <VStack gap={0} className="min-w-0">
-      <Section variant="transparent" paddingBlock={5} paddingInline={4}>
-        <VStack gap={2} className="min-w-0">
-          <Heading level={1} className="text-2xl tracking-tight">
-            Good to see you, developer
-          </Heading>
-          <Text color="secondary" maxLines={2} className="k-pretty max-w-2xl">
-            Kernel is where 12,000 developers publish what they learn: the
-            migration that worked, the bug that taught them something, and the
-            tool they cannot live without. Read, write, and argue kindly.
-          </Text>
-          <HStack gap={3} vAlign="center" wrap="wrap" className="pt-1">
-            {communityNotes.map((note) => (
-              <Text key={note} type="code" size="2xs" color="secondary">
-                {note}
-              </Text>
-            ))}
+      <Section variant="transparent" paddingBlock={6} paddingInline={4}>
+        <VStack gap={5} className="min-w-0">
+          <VStack gap={2} className="min-w-0">
+            <Eyebrow>The Kernel dispatch</Eyebrow>
+            <Heading
+              level={1}
+              className="k-balance max-w-3xl text-4xl leading-[1.05] tracking-[-0.03em] md:text-5xl"
+            >
+              Ship what you learn.
+            </Heading>
+            <Text color="secondary" maxLines={2} className="k-pretty max-w-2xl">
+              Field notes from working developers: the migration that held, the
+              bug that taught something, and the tool worth keeping. Read,
+              write, and argue kindly.
+            </Text>
+          </VStack>
+          <HStack
+            justify="between"
+            vAlign="center"
+            gap={4}
+            wrap="wrap"
+            className="min-w-0 border-t border-border pt-4"
+          >
+            <HStack gap={4} vAlign="center" wrap="wrap">
+              {communityNotes.map((note) => (
+                <Text
+                  key={note}
+                  type="code"
+                  size="2xs"
+                  color="secondary"
+                  className="uppercase tracking-widest"
+                >
+                  {note}
+                </Text>
+              ))}
+            </HStack>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Button
+                label="Write an article"
+                icon={<Icon icon={PenLine} size="xsm" />}
+                variant="primary"
+                size="sm"
+                href="/write"
+              />
+              <Button
+                label="Explore"
+                variant="secondary"
+                size="sm"
+                href="/explore"
+              />
+            </HStack>
           </HStack>
         </VStack>
       </Section>
@@ -125,33 +158,32 @@ export default function HomeView({
             <HStack justify="between" vAlign="center" className="min-w-0">
               <Eyebrow>Featured article</Eyebrow>
             </HStack>
-            <article className="group overflow-hidden rounded-xl border border-border bg-surface">
+            <article className="group overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-accent/40">
               <HStack
-                gap={4}
+                gap={0}
                 vAlign="stretch"
                 className="min-w-0 flex-col lg:flex-row"
               >
                 <Link
                   
                   href={`/post/${featured.slug}`}
-                  className="relative block h-44 w-full shrink-0 overflow-hidden lg:h-auto lg:w-72"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  className="relative block h-52 w-full shrink-0 overflow-hidden border-b border-border lg:h-auto lg:w-[340px] lg:border-b-0 lg:border-e"
                   hasUnderline={false}
                 >
-                  {featured.cover ? (
-                    <Image
-                      src={coverUrl(featured.cover.seed, 640, 480)}
-                      alt={featured.cover.alt}
-                      fill
-                      priority
-                      sizes="(max-width: 1024px) 100vw, 288px"
-                      className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                    />
-                  ) : null}
+                  <ArticleCover
+                    post={featured}
+                    variant="feature"
+                    sizes="(max-width: 1024px) 100vw, 340px"
+                    isPriority
+                    className="transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
                 </Link>
                 <VStack
-                  gap={2}
-                  paddingInline={5}
-                  paddingBlock={5}
+                  gap={3}
+                  paddingInline={6}
+                  paddingBlock={6}
                   className="min-w-0 flex-1"
                 >
                   <HStack gap={2} vAlign="center" wrap="wrap">
@@ -171,32 +203,74 @@ export default function HomeView({
                       </Link>
                     ))}
                   </HStack>
-                  <Heading level={2} className="k-balance text-2xl tracking-tight">
+                  <Heading
+                    level={2}
+                    className="k-balance text-3xl tracking-tight md:text-[2rem]"
+                  >
                     <Link  href={`/post/${featured.slug}`} color="inherit">
                       {featured.title}
                     </Link>
                   </Heading>
-                  <Text color="secondary" maxLines={3} className="k-pretty">
+                  <Text
+                    color="secondary"
+                    maxLines={3}
+                    className="k-pretty max-w-xl"
+                  >
                     {featured.dek}
                   </Text>
                   <Divider className="my-1" />
-                  <HStack justify="between" vAlign="center" wrap="wrap" className="min-w-0">
+                  <HStack
+                    justify="between"
+                    vAlign="center"
+                    wrap="wrap"
+                    gap={3}
+                    className="min-w-0"
+                  >
                     <HStack gap={2} vAlign="center" className="min-w-0">
-                      <Avatar name={featured.author?.name ?? "Author"} size="xsm" tooltip={false} />
-                      <Text type="supporting" maxLines={1}>
-                        {featured.author?.name ?? "Author"}
-                      </Text>
-                      <Text type="code" size="2xs" color="secondary">
-                        {featured.publishedAt ? formatDate(featured.publishedAt) : "—"} · {featured.readMinutes} min
-                      </Text>
+                      <Avatar
+                        name={featured.author?.name ?? "Author"}
+                        size="xsm"
+                        tooltip={false}
+                      />
+                      <VStack gap={0.5} className="min-w-0">
+                        <Text size="sm" weight="medium" maxLines={1}>
+                          {featured.author?.name ?? "Author"}
+                        </Text>
+                        <Text type="code" size="2xs" color="secondary">
+                          {featured.publishedAt
+                            ? `${formatDate(featured.publishedAt)} · `
+                            : ""}
+                          {featured.readMinutes} min read
+                        </Text>
+                      </VStack>
                     </HStack>
-                    <HStack gap={2} vAlign="center">
-                      <Text type="code" size="2xs" color="accent" className="tabular-nums">
-                        ♥ {formatCompactNumber(featured.reactions)}
-                      </Text>
-                      <Text type="code" size="2xs" color="secondary" className="tabular-nums">
-                        {formatCompactNumber(featured.comments)} comments
-                      </Text>
+                    <HStack gap={3} vAlign="center">
+                      <HStack gap={1.5} vAlign="center">
+                        <Icon icon={Heart} size="xsm" className="text-accent" />
+                        <Text
+                          type="code"
+                          size="2xs"
+                          color="secondary"
+                          className="tabular-nums"
+                        >
+                          {formatCompactNumber(featured.reactions)}
+                        </Text>
+                      </HStack>
+                      <HStack gap={1.5} vAlign="center">
+                        <Icon
+                          icon={ArrowUpRight}
+                          size="xsm"
+                          className="text-accent"
+                        />
+                        <Text
+                          type="code"
+                          size="2xs"
+                          color="accent"
+                          className="uppercase tracking-widest"
+                        >
+                          Read
+                        </Text>
+                      </HStack>
                     </HStack>
                   </HStack>
                 </VStack>

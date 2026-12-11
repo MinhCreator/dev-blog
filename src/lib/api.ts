@@ -90,12 +90,24 @@ export interface Comment {
 // ---------------------------------------------------------------------------
 // HTTP client
 //
-// All client requests go to a same-origin proxy (/api/proxy/*) that forwards
-// to the server-only BACKEND_URL. This keeps the real backend origin and the
-// concrete API paths out of the browser bundle / source maps.
+// In the browser every request goes to a same-origin proxy (/api/proxy/*)
+// that forwards to the server-only BACKEND_URL. This keeps the real backend
+// origin and the concrete API paths out of the browser bundle / source maps.
+//
+// Server Components cannot fetch a relative URL, so on the server the client
+// talks to BACKEND_URL directly. The variable is server-only; Next never
+// inlines it into a client bundle.
 // ---------------------------------------------------------------------------
 
-const BASE_URL = "/api/proxy";
+const CLIENT_BASE_URL = "/api/proxy";
+
+function getBaseUrl(): string {
+  if (typeof window !== "undefined") return CLIENT_BASE_URL;
+  return (process.env.BACKEND_URL ?? "http://localhost:3000/api").replace(
+    /\/$/,
+    "",
+  );
+}
 
 let accessToken: string | null = null;
 
@@ -119,7 +131,7 @@ async function request<T>(
     headers.Authorization = `Bearer ${accessToken}`;
   }
   const res = await fetch(
-    `${BASE_URL}${String(input).startsWith("/") ? "" : "/"}${input}`,
+    `${getBaseUrl()}${String(input).startsWith("/") ? "" : "/"}${input}`,
     {
       ...init,
       credentials: "include",
@@ -324,8 +336,8 @@ export function listComments(postId: string, params?: { page?: number; limit?: n
   if (params?.page) qs.set("page", String(params.page));
   if (params?.limit) qs.set("limit", String(params.limit));
   const path = qs.toString()
-    ? `/posts/${postId}/comments?${qs}`
-    : `/posts/${postId}/comments`;
+    ? `/comments/posts/${postId}/comments?${qs}`
+    : `/comments/posts/${postId}/comments`;
   return api.get<{ data: Comment[]; meta: any }>(path);
 }
 
@@ -378,7 +390,7 @@ export function confirmImage(id: string) {
 /** Resolves the presigned GET (content) URL for a completed upload. Follows the 302 redirect. */
 export async function getImageContentUrl(id: string): Promise<string> {
   const res = await fetch(
-    `${BASE_URL}/uploads/images/${encodeURIComponent(id)}/content`,
+    `${getBaseUrl()}/uploads/images/${encodeURIComponent(id)}/content`,
     {
       method: "GET",
       credentials: "include",

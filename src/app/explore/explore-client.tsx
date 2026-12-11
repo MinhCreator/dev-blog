@@ -1,12 +1,10 @@
 "use client";
 
-import NextLink from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Divider } from "@astryxdesign/core/Divider";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -17,10 +15,9 @@ import { Section } from "@astryxdesign/core/Section";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { Typeahead, createStaticSource } from "@astryxdesign/core/Typeahead";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import {
   CheckCircle2,
-  Clock,
   Flame,
   MessageSquare,
   Search,
@@ -91,7 +88,6 @@ export default function ExploreClient() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     const load = async () => {
       try {
         // Fetch posts
@@ -116,17 +112,32 @@ export default function ExploreClient() {
 
         // Fetch tags
         const tagsRes = await listTags({ page: 1, limit: 50 });
-        const tags = (tagsRes.data as any[]) ?? [];
+        const tags =
+          (tagsRes.data as Array<{
+            slug: string;
+            label: string;
+            postCount: number;
+          }>) ?? [];
         if (!cancelled) setFetchedTags(tags);
 
         // Fetch discussions
         const discussionsRes = await listDiscussions({ page: 1, limit: 20 });
-        const discussions = (discussionsRes.data as any[] ?? []).map((d) => ({
+        const discussions = (
+          (discussionsRes.data as Array<{
+            id: string;
+            title: string;
+            authorId: string;
+            tagSlugs?: string[];
+            replies?: number;
+            isAnswered?: boolean;
+            activity?: string | null;
+          }>) ?? []
+        ).map((d) => ({
           id: d.id,
           title: d.title,
           authorId: d.authorId,
           tagSlugs: d.tagSlugs ?? [],
-          replies: d.replyCount ?? 0,
+          replies: d.replies ?? 0,
           isAnswered: d.isAnswered ?? false,
           activity: d.activity ?? "",
         }));
@@ -223,17 +234,6 @@ export default function ExploreClient() {
     () => [...fetchedPosts].sort((a, b) => b.reactions - a.reactions).slice(0, 5),
     [fetchedPosts],
   );
-  const recent = useMemo(
-    () =>
-      [...fetchedPosts]
-        .sort(
-          (a, b) =>
-            new Date(b.publishedAt ?? "").getTime() -
-            new Date(a.publishedAt ?? "").getTime(),
-        )
-        .slice(0, 4),
-    [fetchedPosts],
-  );
 
   // Build "languages" from post tags
   const languages = useMemo(() => {
@@ -269,12 +269,41 @@ export default function ExploreClient() {
 
   if (loading) {
     return (
-      <VStack gap={0} className="k-tab-safe min-w-0">
+      <VStack
+        gap={0}
+        className="k-tab-safe min-w-0"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading explore"
+      >
         <Section variant="transparent" paddingBlock={5} paddingInline={4}>
-          <VStack gap={4} className="min-w-0 py-10">
-            <Text type="supporting" color="secondary" className="text-center">
-              Loading…
-            </Text>
+          <VStack gap={4} className="min-w-0">
+            <VStack gap={2}>
+              <StackItem className="h-3 w-20 rounded bg-muted" />
+              <StackItem className="h-9 w-48 rounded bg-muted" />
+              <StackItem className="h-4 w-full max-w-xl rounded bg-muted" />
+            </VStack>
+            <StackItem className="h-10 w-full rounded bg-muted" />
+            <HStack gap={2}>
+              <StackItem className="h-8 w-28 rounded bg-muted" />
+              <StackItem className="h-8 w-28 rounded bg-muted" />
+              <StackItem className="ms-auto h-4 w-20 rounded bg-muted" />
+            </HStack>
+          </VStack>
+        </Section>
+        <Section variant="transparent" paddingBlock={4} paddingInline={4}>
+          <VStack gap={4} className="min-w-0">
+            <StackItem className="h-3 w-16 rounded bg-muted" />
+            {[0, 1, 2, 3].map((row) => (
+              <VStack key={row} gap={2} className="border-b border-border pb-5">
+                <HStack gap={2} vAlign="center">
+                  <StackItem className="h-6 w-6 rounded-full bg-muted" />
+                  <StackItem className="h-3 w-40 rounded bg-muted" />
+                </HStack>
+                <StackItem className="h-5 w-2/3 rounded bg-muted" />
+                <StackItem className="h-4 w-full rounded bg-muted" />
+              </VStack>
+            ))}
           </VStack>
         </Section>
       </VStack>

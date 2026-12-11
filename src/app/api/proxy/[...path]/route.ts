@@ -22,18 +22,25 @@ async function forward(req: NextRequest, path: string) {
     );
   }
 
+  // Preserve the query string (?tag=, ?author=, ?page=, ...) — dropping it
+  // silently disables every filter and pagination control in the client.
+  const search = req.nextUrl.search;
+
   // Use redirect: "manual" so presigned-image 302s (e.g. /content) pass
   // their Location header through to the client instead of being followed.
-  const upstream = await fetch(`${BACKEND_URL}/${path}`, {
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
+  const upstream = await fetch(`${BACKEND_URL}/${path}${search}`, {
     method: req.method,
     headers: buildUpstreamHeaders(req),
-    body: req.body ? req.body : undefined,
+    body: hasBody ? await req.arrayBuffer() : undefined,
     redirect: "manual",
+    cache: "no-store",
   });
 
-  const responseHeaders: Record<string, string> = {};
+  const responseHeaders = new Headers();
   upstream.headers.forEach((value, key) => {
     // NextResponse handles content-length/transfer-encoding; strip hop-by-hop.
+    // fetch already decoded the body, so content-encoding must not be forwarded.
     if (
       key !== "connection" &&
       key !== "keep-alive" &&
@@ -41,11 +48,18 @@ async function forward(req: NextRequest, path: string) {
       key !== "proxy-authorization" &&
       key !== "te" &&
       key !== "transfer-encoding" &&
-      key !== "upgrade"
+      key !== "upgrade" &&
+      key !== "content-encoding" &&
+      key !== "content-length" &&
+      key !== "set-cookie"
     ) {
-      responseHeaders[key] = value;
+      responseHeaders.set(key, value);
     }
   });
+  // Multiple Set-Cookie headers must stay separate.
+  for (const cookie of upstream.headers.getSetCookie()) {
+    responseHeaders.append("set-cookie", cookie);
+  }
 
   const body = upstream.body ? await upstream.arrayBuffer() : null;
   return new NextResponse(body, {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -14,10 +14,13 @@ import { TabList, Tab } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import {
+  Bookmark,
   Calendar,
   Globe,
-  Lock,
   MapPin,
   PenLine,
   Sparkles,
@@ -37,35 +40,58 @@ import {
 } from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
 
-const contributionWeeks = [
-  { week: "Sep 1", count: 3 },
-  { week: "Sep 8", count: 5 },
-  { week: "Sep 15", count: 2 },
-  { week: "Sep 22", count: 8 },
-  { week: "Sep 29", count: 6 },
-  { week: "Oct 6", count: 4 },
-  { week: "Oct 13", count: 9 },
-  { week: "Oct 20", count: 7 },
-  { week: "Oct 27", count: 5 },
-  { week: "Nov 3", count: 10 },
-  { week: "Nov 10", count: 8 },
-  { week: "Nov 17", count: 12 },
-];
+function buildContributionWeeks(posts: Post[]): { week: string; count: number }[] {
+  const day = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const startOfWeek = new Date(now);
+  startOfWeek.setHours(0, 0, 0, 0);
+  startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  return Array.from({ length: 12 }, (_, index) => {
+    const start = new Date(startOfWeek.getTime() - (11 - index) * 7 * day);
+    const end = new Date(start.getTime() + 7 * day);
+    const count = posts.filter((post) => {
+      if (!post.publishedAt) return false;
+      const published = new Date(post.publishedAt);
+      return published >= start && published < end;
+    }).length;
+    return {
+      week: new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+      }).format(start),
+      count,
+    };
+  });
+}
 
-function weekBarClass(count: number): string {
-  if (count >= 10) return "bg-accent h-12";
-  if (count >= 8) return "bg-accent h-9";
-  if (count >= 6) return "bg-accent/75 h-7";
-  if (count >= 4) return "bg-accent/50 h-5";
-  if (count >= 2) return "bg-accent/30 h-3";
-  return "bg-accent/20 h-1.5";
+function weekBarClass(count: number, max: number): string {
+  if (count === 0) return "bg-muted h-1.5";
+  const ratio = count / Math.max(1, max);
+  if (ratio > 0.75) return "bg-accent h-12";
+  if (ratio > 0.5) return "bg-accent h-9";
+  if (ratio > 0.3) return "bg-accent/75 h-7";
+  if (ratio > 0.15) return "bg-accent/50 h-5";
+  return "bg-accent/35 h-3.5";
+}
+
+function formatJoinedMonth(iso?: string | null): string | null {
+  if (!iso) return null;
+  // Accept both date-only strings ("2026-11-27") and full ISO timestamps.
+  const date = new Date(
+    iso.length <= 10 ? `${iso}T12:00:00Z` : iso,
+  );
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
 }
 
 type ProfileTab = "articles" | "bookmarks" | "about";
 
 export default function ProfileClient({ author }: { author: Author }) {
   const { followed, toggleFollow } = useFollow();
-  const { user, isSignedIn } = useSession();
+  const { user, isSignedIn, bookmarks } = useSession();
   const [tab, setTab] = useState<ProfileTab>("articles");
   const isFollowed = followed.has(author.handle);
   const isOwnProfile = isSignedIn && user?.handle === author.handle;
@@ -73,13 +99,17 @@ export default function ProfileClient({ author }: { author: Author }) {
   const [authorPosts, setAuthorPosts] = useState<Post[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [profile, setProfile] = useState<Author>(author);
+  const joinedLabel = formatJoinedMonth(profile.joined ?? author.joined);
   const [uploading, setUploading] = useState<"avatar" | "cover" | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const coverFileInputRef = useRef<HTMLInputElement>(null);
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
 
   async function uploadImage(kind: "avatar" | "cover", file: File) {
     setUploading(kind);
+    setUploadProgress(0);
     setUploadError(null);
     try {
       const purpose = kind === "avatar" ? "AVATAR" : "POST_COVER";
@@ -90,30 +120,81 @@ export default function ProfileClient({ author }: { author: Author }) {
         entityType: "PROFILE",
         entityId: author.id,
       });
+      setUploadProgress(10); // presigned URL obtained
 
       // 2. PUT the bytes directly to R2 (exact Content-Type from the presign).
-      await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
+      // Use XMLHttpRequest so we can report real upload progress; fetch has no
+      // onProgress and, crucially, does not throw on non-2xx responses, which
+      // previously left the FileUpload row stuck at PENDING.
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhrRef.current = xhr;
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type);
+        let lastPercent = 0;
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable) return;
+          const percent = 10 + Math.round((e.loaded / e.total) * 80); // 10% → 90%
+          if (percent !== lastPercent) {
+            lastPercent = percent;
+            setUploadProgress(percent);
+          }
+        };
+        xhr.onload = () => {
+          xhrRef.current = null;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setUploadProgress(92); // bytes landed in R2
+            resolve();
+          } else {
+            reject(
+              new Error(
+                `Upload to storage failed (${xhr.status}): ${xhr.responseText || xhr.statusText}`,
+              ),
+            );
+          }
+        };
+        xhr.onerror = () => {
+          xhrRef.current = null;
+          reject(new Error("Upload to storage failed: network error"));
+        };
+        xhr.ontimeout = () => {
+          xhrRef.current = null;
+          reject(new Error("Upload to storage failed: timed out"));
+        };
+        xhr.send(file);
       });
 
       // 3. Confirm the upload so it is marked COMPLETED.
       await confirmImage(uploadId);
+      setUploadProgress(95);
 
       // 4. Resolve the signed content URL.
       const imageUrl = await getImageContentUrl(uploadId);
+      setUploadProgress(98);
 
       // 5. Persist the URL on the user record (self-service /users/me).
       const field = kind === "avatar" ? "avatarUrl" : "coverUrl";
       const updated = await updateMe({ [field]: imageUrl });
       setProfile((prev) => ({ ...prev, [field]: updated[field] }));
+      setUploadProgress(100);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setUploadError(message || `Failed to update ${kind}.`);
     } finally {
+      xhrRef.current = null;
       setUploading(null);
+      setUploadProgress(0);
     }
+  }
+
+  function abortUpload() {
+    if (xhrRef.current) {
+      xhrRef.current.abort();
+      xhrRef.current = null;
+    }
+    setUploading(null);
+    setUploadProgress(0);
+    setUploadError(null);
   }
 
   function pickFile(kind: "avatar" | "cover") {
@@ -128,7 +209,7 @@ export default function ProfileClient({ author }: { author: Author }) {
   useEffect(() => {
     let cancelled = false;
     listPosts({ author: author.id, page: 1, limit: 50 })
-      .then(({ data, meta }) => {
+      .then(({ data }) => {
         if (!cancelled) {
           setAuthorPosts(data);
           setPostsLoading(false);
@@ -150,6 +231,15 @@ export default function ProfileClient({ author }: { author: Author }) {
     0,
   );
 
+  const contributionWeeks = useMemo(
+    () => buildContributionWeeks(authorPosts),
+    [authorPosts],
+  );
+  const maxWeeklyArticles = Math.max(
+    1,
+    ...contributionWeeks.map((week) => week.count),
+  );
+
   const stats = [
     { label: "Articles", value: String(authorPosts.length) },
     { label: "Followers", value: formatCompactNumber(author.followers) },
@@ -159,18 +249,80 @@ export default function ProfileClient({ author }: { author: Author }) {
 
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
+      {uploading !== null && (
+        <Dialog
+          isOpen={uploading !== null}
+          onOpenChange={(open) => {
+            if (!open) abortUpload();
+          }}
+          purpose="required"
+        >
+          <Layout
+            header={
+              <DialogHeader
+                title="Uploading image"
+                onOpenChange={() => {}}
+              />
+            }
+            content={
+              <LayoutContent padding={4} className="k-tab-safe">
+                <VStack gap={3}>
+                  <Text weight="semibold">
+                    {uploading === "avatar" ? "Avatar" : "Cover photo"}
+                  </Text>
+                  <ProgressBar
+                    value={uploadProgress}
+                    label="Upload progress"
+                    hasValueLabel
+                    variant="accent"
+                  />
+                  <Text type="code" size="2xs" color="secondary">
+                    {uploadProgress}% complete
+                  </Text>
+                </VStack>
+              </LayoutContent>
+            }
+            footer={
+              <LayoutFooter hasDivider>
+                <Button
+                  label="Cancel"
+                  variant="ghost"
+                  size="sm"
+                  onClick={abortUpload}
+                />
+              </LayoutFooter>
+            }
+          />
+        </Dialog>
+      )}
       {/* Cover band */}
-      <StackItem className="relative h-32 w-full shrink-0 bg-accent-muted md:h-40 overflow-hidden">
+      <StackItem className="k-grid relative h-32 w-full shrink-0 overflow-hidden border-b border-border bg-accent-muted md:h-40">
         {profile.coverUrl && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={profile.coverUrl}
               alt={`Cover photo for ${profile.name ?? profile.handle}`}
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           </>
         )}
+        {!profile.coverUrl ? (
+          <HStack
+            gap={2}
+            vAlign="center"
+            className="absolute inset-x-0 top-0 p-4"
+          >
+            <Text
+              type="code"
+              size="2xs"
+              color="secondary"
+              className="uppercase tracking-widest"
+            >
+              Kernel member / @{profile.handle}
+            </Text>
+          </HStack>
+        ) : null}
         {isOwnProfile && (
           <Button
             label="Change cover"
@@ -206,9 +358,9 @@ export default function ProfileClient({ author }: { author: Author }) {
               gap={4}
               vAlign="start"
               wrap="wrap"
-              className="min-w-0 -mt-14 md:-mt-16"
+              className="min-w-0"
             >
-              <StackItem className="relative rounded-full border-4 border-body bg-surface">
+              <StackItem className="relative -mt-16 rounded-full border-4 border-body bg-surface">
                 <Avatar
                   src={profile.avatarUrl ?? undefined}
                   name={profile.name ?? undefined}
@@ -237,37 +389,41 @@ export default function ProfileClient({ author }: { author: Author }) {
                   }}
                 />
               </StackItem>
-              <VStack gap={1} className="min-w-0 flex-1 pt-3">
+              <VStack gap={1.5} className="min-w-0 flex-1 pt-1">
                 <HStack gap={2} vAlign="center" wrap="wrap">
                   <Heading level={1} className="text-2xl tracking-tight">
                     {author.name}
                   </Heading>
                   <Badge label={`@${author.handle}`} variant="neutral" />
-                  {isFollowed ? null : (
+                  {author.followers > 0 ? (
                     <Text type="code" size="2xs" color="secondary">
                       {formatCompactNumber(author.followers)} followers
                     </Text>
-                  )}
+                  ) : null}
                 </HStack>
-                <Text type="supporting" color="secondary">
+                <Text type="supporting" color="secondary" className="uppercase tracking-wide">
                   {author.role}
                 </Text>
                 <HStack gap={3} vAlign="center" wrap="wrap">
-                  <HStack gap={1} vAlign="center">
-                    <Icon icon={MapPin} size="xsm" className="text-secondary" />
-                    <Text type="code" size="2xs" color="secondary">
-                      {author.location}
-                    </Text>
-                  </HStack>
-                  <HStack gap={1} vAlign="center">
-                    <Icon icon={Calendar} size="xsm" className="text-secondary" />
-                    <Text type="code" size="2xs" color="secondary">
-                      Joined {author.joined}
-                    </Text>
-                  </HStack>
+                  {author.location ? (
+                    <HStack gap={1} vAlign="center">
+                      <Icon icon={MapPin} size="xsm" className="text-secondary" />
+                      <Text type="code" size="2xs" color="secondary">
+                        {author.location}
+                      </Text>
+                    </HStack>
+                  ) : null}
+                  {joinedLabel ? (
+                    <HStack gap={1} vAlign="center">
+                      <Icon icon={Calendar} size="xsm" className="text-secondary" />
+                      <Text type="code" size="2xs" color="secondary">
+                        Joined {joinedLabel}
+                      </Text>
+                    </HStack>
+                  ) : null}
                 </HStack>
               </VStack>
-              <HStack gap={2} vAlign="center" className="pt-3">
+              <HStack gap={2} vAlign="center" className="pt-2">
                 <Button
                   label={isFollowed ? "Following" : "Follow"}
                   variant={isFollowed ? "ghost" : "primary"}
@@ -363,22 +519,24 @@ export default function ProfileClient({ author }: { author: Author }) {
             <HStack justify="between" vAlign="center" wrap="wrap">
               <VStack gap={0.5}>
                 <Text weight="semibold" size="sm">
-                  Contribution activity
+                  Publishing activity
                 </Text>
                 <Text type="supporting" color="secondary">
-                  Articles, comments, and reviews over the last 12 weeks.
+                  Articles published over the last 12 weeks.
                 </Text>
               </VStack>
               <Badge
-                label={`${contributionWeeks.reduce((sum, week) => sum + week.count, 0)} contributions`}
+                label={`${authorPosts.length} ${authorPosts.length === 1 ? "article" : "articles"}`}
                 variant="info"
               />
             </HStack>
             <HStack gap={1.5} vAlign="end" className="min-w-0">
               {contributionWeeks.map((week) => (
                 <VStack key={week.week} gap={1} className="min-w-0 flex-1 items-center">
-                  <VStack className={`w-full max-w-8 rounded-sm ${weekBarClass(week.count)}`} />
-                  <Text type="code" size="2xs" color="secondary" maxLines={1}>
+                  <VStack
+                    className={`w-full max-w-8 rounded-sm ${weekBarClass(week.count, maxWeeklyArticles)}`}
+                  />
+                  <Text type="code" size="2xs" color="secondary" maxLines={1} className="hidden sm:block">
                     {week.week}
                   </Text>
                 </VStack>
@@ -397,12 +555,34 @@ export default function ProfileClient({ author }: { author: Author }) {
             aria-label="Profile sections"
           >
             <Tab value="articles" label={`Articles (${authorPosts.length})`} />
-            <Tab value="bookmarks" label="Bookmarks" />
+            {isOwnProfile ? <Tab value="bookmarks" label="Bookmarks" /> : null}
             <Tab value="about" label="About" />
           </TabList>
 
           {tab === "articles" ? (
-            authorPosts.length > 0 ? (
+            postsLoading ? (
+              <VStack
+                gap={0}
+                role="status"
+                aria-busy="true"
+                aria-label="Loading articles"
+              >
+                {[0, 1].map((row) => (
+                  <VStack
+                    key={row}
+                    gap={2}
+                    className="border-b border-border py-5 first:pt-0 last:border-b-0"
+                  >
+                    <HStack gap={2} vAlign="center">
+                      <StackItem className="h-6 w-6 rounded-full bg-muted" />
+                      <StackItem className="h-3 w-40 rounded bg-muted" />
+                    </HStack>
+                    <StackItem className="h-5 w-2/3 rounded bg-muted" />
+                    <StackItem className="h-4 w-full rounded bg-muted" />
+                  </VStack>
+                ))}
+              </VStack>
+            ) : authorPosts.length > 0 ? (
               <VStack gap={0}>
                 {authorPosts.map((post) => (
                   <PostCard key={post.slug} post={post} />
@@ -418,30 +598,28 @@ export default function ProfileClient({ author }: { author: Author }) {
                 }
               />
             )
-          ) : tab === "bookmarks" ? (
-            <EmptyState
-              icon={<Lock className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
-              title="This reading list is private"
-              description={`Only ${author.name} can see the articles they have saved.`}
-              actions={
-                <Button
-                  label="Save your own reading list"
-                  variant="secondary"
-                  href="/?tab=bookmarks"
-                  
-                />
-              }
-            />
+          ) : tab === "bookmarks" && isOwnProfile ? (
+            bookmarks.length > 0 ? (
+              <VStack gap={0}>
+                {bookmarks.map((post) => (
+                  <PostCard key={post.slug} post={post} />
+                ))}
+              </VStack>
+            ) : (
+              <EmptyState
+                icon={<Bookmark className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
+                title="No bookmarks yet"
+                description="Tap the bookmark icon on any article to save it here."
+                actions={
+                  <Button label="Explore articles" variant="secondary" href="/explore" />
+                }
+              />
+            )
           ) : (
             <VStack gap={4} className="min-w-0">
               <VStack gap={2}>
                 <Eyebrow>{`About ${(author.name ?? "").split(" ")[0]}`}</Eyebrow>
                 <Text className="k-pretty">{author.bio}</Text>
-                <Text color="secondary" className="k-pretty">
-                  {(author.name ?? "").split(" ")[0]} writes at a pace of about one
-                  article a month: long enough to be useful, short enough to
-                  finish. Every piece is edited after the comments come in.
-                </Text>
               </VStack>
               <VStack gap={2}>
                 <Eyebrow>Writes about</Eyebrow>
@@ -463,7 +641,10 @@ export default function ProfileClient({ author }: { author: Author }) {
               <HStack gap={2} vAlign="center" className="pt-1">
                 <Icon icon={Sparkles} size="xsm" className="text-accent" />
                 <Text type="supporting" color="secondary">
-                  Member since {author.joined} · {formatCompactNumber(author.followers)} followers
+                  Member since {joinedLabel ?? "the beginning"} ·{" "}
+                  {author.followers > 0
+                    ? `${formatCompactNumber(author.followers)} followers`
+                    : "New member"}
                 </Text>
               </HStack>
             </VStack>

@@ -31,35 +31,40 @@ export function MobileTabBar({ onOpenSearch }: MobileTabBarProps) {
         <TabLink
           href="/"
           label="Home"
-          icon={<Home className="h-5 w-5" strokeWidth={1.8} />}
+          icon={<Home className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
           isCurrent={isCurrent("/")}
         />
         <TabLink
           href="/explore"
           label="Explore"
-          icon={<Compass className="h-5 w-5" strokeWidth={1.8} />}
+          icon={<Compass className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
           isCurrent={isCurrent("/explore")}
         />
         <TabButton
           label="Search"
-          icon={<Search className="h-5 w-5" strokeWidth={1.8} />}
+          icon={<Search className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
           onClick={onOpenSearch}
         />
         <TabLink
           href="/write"
           label="Write"
-          icon={<PenLine className="h-5 w-5" strokeWidth={1.8} />}
+          icon={<PenLine className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
           isCurrent={isCurrent("/write")}
         />
-        <TabLink
-          href={isSignedIn && user ? `/profile/${user.handle}` : "/?tab=history"}
-          label={isSignedIn ? "Profile" : "Sign in"}
-          icon={<User className="h-5 w-5" strokeWidth={1.8} />}
-          isCurrent={
-            isSignedIn && user ? isCurrent(`/profile/${user.handle}`) : undefined
-          }
-          onClick={!isSignedIn ? signIn : undefined}
-        />
+        {isSignedIn && user ? (
+          <TabLink
+            href={`/profile/${user.handle}`}
+            label="Profile"
+            icon={<User className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
+            isCurrent={isCurrent(`/profile/${user.handle}`)}
+          />
+        ) : (
+          <TabButton
+            label="Sign in"
+            icon={<User className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />}
+            onClick={signIn}
+          />
+        )}
       </HStack>
     </nav>
   );
@@ -83,6 +88,7 @@ function TabLink({
     <Link
       href={href}
       onClick={onClick}
+      aria-label={label}
       aria-current={isCurrent ? "page" : undefined}
       className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-secondary transition-colors hover:text-primary aria-[current=page]:text-accent"
     >
@@ -99,6 +105,7 @@ function TabButton({ label, icon, onClick }: TabProps) {
     <button
       type="button"
       onClick={onClick}
+      aria-label={label}
       className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-0.5 py-2 text-secondary transition-colors hover:text-primary"
     >
       {icon}

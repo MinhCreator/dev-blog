@@ -1,6 +1,5 @@
 "use client";
 
-import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -12,7 +11,6 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import {
-  ArrowRight,
   Check,
   Mail,
   TrendingUp,
@@ -27,7 +25,6 @@ import {
   type Post,
 } from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
-import { formatDate } from "@/lib/content";
 
 type HomeRailProps = {
   activeTag?: string;
@@ -50,7 +47,6 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     const load = async () => {
       try {
         const [postsRes, tagsRes] = await Promise.all([
@@ -68,7 +64,12 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
         }
         if (!cancelled) setFetchedAuthors(authorMap);
 
-        const tags = (tagsRes.data as any[]) ?? [];
+        const tags =
+          (tagsRes.data as Array<{
+            slug: string;
+            label: string;
+            postCount: number;
+          }>) ?? [];
         if (!cancelled) {
           setFetchedTags(tags);
           setHasLoadError(false);
@@ -87,30 +88,61 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
 
   if (loading) {
     return (
-      <VStack gap={0} className="min-h-full min-w-0">
-        <VStack gap={4} paddingInline={5} paddingBlock={5} className="border-b border-border">
-          <Text type="supporting" color="secondary" className="text-center py-4">
-            Loading…
-          </Text>
-        </VStack>
+      <VStack
+        gap={0}
+        className="min-h-full min-w-0"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading community sidebar"
+      >
+        {[0, 1, 2].map((section) => (
+          <VStack
+            key={section}
+            gap={3}
+            paddingInline={5}
+            paddingBlock={5}
+            className="border-b border-border"
+          >
+            <div className="h-3 w-24 rounded bg-muted" />
+            {[0, 1, 2, 3].map((row) => (
+              <HStack key={row} gap={2} justify="between" vAlign="center">
+                <HStack gap={2} vAlign="center" className="min-w-0">
+                  <div className="h-6 w-6 rounded-full bg-muted" />
+                  <div className="h-3 w-28 rounded bg-muted" />
+                </HStack>
+                <div className="h-3 w-10 rounded bg-muted" />
+              </HStack>
+            ))}
+          </VStack>
+        ))}
       </VStack>
     );
   }
 
   // Derived data from posts
-  const trendingTags = fetchedTags
+  const tagCounts = fetchedPosts.reduce<Record<string, number>>((counts, post) => {
+    for (const tag of post.tags) {
+      counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+    return counts;
+  }, {});
+  const trendingTags = Object.entries(tagCounts)
+    .sort(([, a], [, b]) => b - a)
     .slice(0, 5)
-    .map((tag) => ({
-      slug: tag.slug,
-      label: tag.label,
-      posts: `${tag.postCount}`,
-      delta: "+0%",
+    .map(([slug, count]) => ({
+      slug,
+      label:
+        fetchedTags.find((tag) => tag.slug === slug)?.label ?? slug,
+      posts: count,
     }));
 
   const topContributors = Object.values(fetchedAuthors)
     .map((author) => {
       const postsByAuthor = fetchedPosts.filter((p) => p.author?.id === author.id);
-      const points = postsByAuthor.reduce((sum, p) => sum + p.reactions, 0);
+      const points = postsByAuthor.reduce(
+        (sum, p) => sum + p.reactions + p.comments,
+        0,
+      );
       return { authorId: author.id, points, author };
     })
     .sort((a, b) => b.points - a.points)
@@ -119,30 +151,6 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
   const peopleToFollow = Object.values(fetchedAuthors)
     .filter((a) => !followed.has(a.handle))
     .slice(0, 4);
-
-  const weeklyHighlights = [
-    ...(fetchedPosts.find((p) => p.isFeatured)
-      ? [{
-          label: "Featured article",
-          detail: `${(fetchedPosts.find((p) => p.isFeatured) as Post).title} by ${(fetchedPosts.find((p) => p.isFeatured) as Post).author?.name ?? "an author"}`,
-          href: `/post/${(fetchedPosts.find((p) => p.isFeatured) as Post).slug}`,
-        }]
-      : []),
-    ...(fetchedPosts.find((p) => p.isStaffPick && !p.isFeatured)
-      ? [{
-          label: "Staff pick",
-          detail: (fetchedPosts.find((p) => p.isStaffPick && !p.isFeatured) as Post).title,
-          href: `/post/${(fetchedPosts.find((p) => p.isStaffPick && !p.isFeatured) as Post).slug}`,
-        }]
-      : []),
-    ...(fetchedPosts.length > 0
-      ? [{
-          label: "Most reacted",
-          detail: `${[...fetchedPosts].sort((a, b) => b.reactions - a.reactions)[0].title} — ${[...fetchedPosts].sort((a, b) => b.reactions - a.reactions)[0].reactions} reactions`,
-          href: `/post/${[...fetchedPosts].sort((a, b) => b.reactions - a.reactions)[0].slug}`,
-        }]
-      : []),
-  ];
 
   return (
     <VStack gap={0} className="min-h-full min-w-0">
@@ -187,10 +195,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
               </HStack>
               <HStack gap={2} vAlign="center">
                 <Text type="code" size="2xs" color="secondary" className="tabular-nums">
-                  {tag.posts}
-                </Text>
-                <Text type="code" size="2xs" className="text-success tabular-nums">
-                  {tag.delta}
+                  {tag.posts} {tag.posts === 1 ? "post" : "posts"}
                 </Text>
               </HStack>
             </HStack>
@@ -248,7 +253,9 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
                       </Text>
                     </Link>
                     <Text type="code" size="2xs" color="secondary" maxLines={1}>
-                      {formatCompactNumber(author.followers)} followers
+                      {author.followers > 0
+                        ? `${formatCompactNumber(author.followers)} followers`
+                        : "New member"}
                     </Text>
                   </VStack>
                 </HStack>
@@ -276,7 +283,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
           <Icon icon={Trophy} size="xsm" className="text-secondary" />
         </HStack>
         <Text type="supporting" color="secondary" className="k-pretty">
-          Most-read authors this week, ranked by reactions and replies.
+          Most active authors this week, ranked by reactions and replies.
         </Text>
         <VStack gap={0}>
           {topContributors.map((contributor, index) => {
@@ -311,37 +318,6 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
               </HStack>
             );
           })}
-        </VStack>
-      </VStack>
-
-      <VStack
-        gap={3}
-        paddingInline={5}
-        paddingBlock={5}
-        className={`border-b border-border ${weeklyHighlights.length === 0 ? "hidden" : ""}`}
-      >
-        <Eyebrow>This week on Kernel</Eyebrow>
-        <VStack gap={3}>
-          {weeklyHighlights.map((highlight) => (
-            <VStack key={highlight.label} gap={0.5} className="min-w-0">
-              <Text size="sm" weight="medium">
-                {highlight.label}
-              </Text>
-              <Text type="supporting" color="secondary" className="k-pretty">
-                {highlight.detail}
-              </Text>
-              <Link
-                
-                href={highlight.href}
-                color="accent"
-                size="sm"
-                hasUnderline={false}
-                className="flex items-center gap-1 font-medium"
-              >
-                Open <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </VStack>
-          ))}
         </VStack>
       </VStack>
 
@@ -399,8 +375,8 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
           Built by the community
         </Heading>
         <Text type="supporting" color="secondary" className="k-pretty">
-          Kernel is open source and reader-funded. Every article you read was
-          written by a developer who shipped something this month.
+          Kernel is open source and reader-funded. Every article here was
+          written by a developer sharing what they learned.
         </Text>
       </VStack>
     </VStack>

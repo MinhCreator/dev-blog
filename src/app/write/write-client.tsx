@@ -124,7 +124,12 @@ export default function WriteClient() {
     listTags({ page: 1, limit: 50 })
       .then(({ data }) => {
         if (!cancelled) {
-          setTags((data as any[] ?? []).map((t) => ({ slug: t.slug, label: t.label })));
+          setTags(
+            (data as Array<{ slug: string; label: string }> ?? []).map((t) => ({
+              slug: t.slug,
+              label: t.label,
+            })),
+          );
           setTagsLoading(false);
         }
       })
@@ -179,8 +184,10 @@ export default function WriteClient() {
       setIsPublished(true);
       setPublishStatus("published");
       router.push(`/post/${post.slug}`);
-    } catch (err: any) {
-      setPublishError(err?.message ?? "Publish failed. Try again.");
+    } catch (err) {
+      setPublishError(
+        err instanceof Error ? err.message : "Publish failed. Try again.",
+      );
     } finally {
       setSubmitting(false);
     }

@@ -14,23 +14,41 @@ import {
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Text as CoreText } from "@astryxdesign/core/Text";
-import { User, Shield, LogOut } from "lucide-react";
+import { User, Shield, Lock } from "lucide-react";
 
 export default function SettingsClient() {
   const { user, isSignedIn, logout } = useSession();
 
   if (!isSignedIn || !user) {
     return (
-      <VStack gap={4} paddingBlock={6} paddingInline={4} className="mx-auto max-w-2xl min-w-0">
-        <Heading level={1}>Sign in required</Heading>
-        <CoreText color="secondary">
-          You must be signed in to access settings.
-        </CoreText>
-        <Button
-          label="Sign in"
-          size="sm"
-          onClick={() => window.dispatchEvent(new Event("devblog:signin"))}
-        />
+      <VStack
+        gap={0}
+        paddingBlock={6}
+        paddingInline={4}
+        className="k-tab-safe mx-auto min-w-0 max-w-2xl"
+      >
+        <VStack
+          gap={4}
+          paddingBlock={10}
+          paddingInline={6}
+          className="min-w-0 items-center rounded-2xl border border-border bg-surface text-center"
+        >
+          <StackItem className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-muted">
+            <Icon icon={Lock} size="lg" className="text-accent" />
+          </StackItem>
+          <Heading level={1} className="text-2xl tracking-tight">
+            Sign in to manage your account
+          </Heading>
+          <CoreText color="secondary" className="k-pretty max-w-md">
+            Settings cover your profile, security, and notification
+            preferences. Sign in and everything stays in one place.
+          </CoreText>
+          <Button
+            label="Sign in"
+            size="sm"
+            onClick={() => window.dispatchEvent(new Event("devblog:signin"))}
+          />
+        </VStack>
       </VStack>
     );
   }

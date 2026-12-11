@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import HomeView, { type FeedTab, PAGE_SIZE } from "@/components/home-view";
 import { HomeRail } from "@/components/home-rail";
 import { listPosts, type Post } from "@/lib/api";
@@ -11,6 +12,51 @@ import { useFollow, useSession } from "@/components/session";
 const TAB_VALUES: FeedTab[] = ["for-you", "following", "latest", "trending"];
 const EXTRA_TABS = ["bookmarks", "history"] as const;
 type ExtraTab = (typeof EXTRA_TABS)[number];
+
+function HomeFeedSkeleton() {
+  return (
+    <VStack
+      gap={6}
+      className="min-w-0"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading feed"
+    >
+      <VStack gap={2}>
+        <StackItem className="h-3 w-32 rounded bg-muted" />
+        <StackItem className="h-10 w-2/3 rounded bg-muted md:h-12" />
+        <StackItem className="h-4 w-full max-w-2xl rounded bg-muted" />
+        <StackItem className="h-4 w-3/4 max-w-xl rounded bg-muted" />
+      </VStack>
+      <StackItem className="h-48 w-full rounded-2xl bg-muted md:h-56" />
+      <HStack gap={4}>
+        {[0, 1, 2, 3].map((tab) => (
+          <StackItem key={tab} className="h-4 w-16 rounded bg-muted" />
+        ))}
+      </HStack>
+      <VStack gap={0}>
+        {[0, 1, 2, 3].map((row) => (
+          <VStack
+            key={row}
+            gap={2}
+            className="border-b border-border py-5 first:pt-0 last:border-b-0"
+          >
+            <HStack gap={2} vAlign="center">
+              <StackItem className="h-6 w-6 rounded-full bg-muted" />
+              <StackItem className="h-3 w-40 rounded bg-muted" />
+            </HStack>
+            <StackItem className="h-5 w-2/3 rounded bg-muted" />
+            <StackItem className="h-4 w-full max-w-2xl rounded bg-muted" />
+            <HStack gap={2}>
+              <StackItem className="h-6 w-16 rounded-full bg-muted" />
+              <StackItem className="h-6 w-16 rounded-full bg-muted" />
+            </HStack>
+          </VStack>
+        ))}
+      </VStack>
+    </VStack>
+  );
+}
 
 function score(post: Post): number {
   return post.reactions + post.comments * 4;
@@ -27,7 +73,7 @@ export default function HomeClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { followed } = useFollow();
-  const { bookmarks, history, addToHistory } = useSession();
+  const { bookmarks, history } = useSession();
 
   const rawTab = searchParams.get("tab") ?? searchParams.get("sort") ?? "for-you";
   const tab: FeedTab | ExtraTab = (
@@ -59,11 +105,9 @@ export default function HomeClient() {
   useEffect(() => {
     // Skip API fetch for bookmarks/history — data lives in session/localStorage.
     if (tab === "bookmarks" || tab === "history") {
-      setLoading(false);
       return;
     }
     let cancelled = false;
-    setLoading(true);
     listPosts({
       tag: topic,
       sort: tab === "trending" ? "trending" : "latest",
@@ -138,11 +182,27 @@ export default function HomeClient() {
     [router],
   );
 
-  if (loading) {
+  const isExtraTab = tab === "bookmarks" || tab === "history";
+
+  if (loading && !isExtraTab) {
     return (
-      <Layout height="fill" padding={0} content={<LayoutContent padding={4} />}>
-        <HomeRail activeTag={topic} onTagSelect={(slug) => setParam("topic", slug)} />
-      </Layout>
+      <Layout
+        height="fill"
+        padding={0}
+        content={
+          <LayoutContent padding={4} className="k-tab-safe">
+            <HomeFeedSkeleton />
+          </LayoutContent>
+        }
+        end={
+          <LayoutPanel width={300} label="Community rail" role="complementary" padding={0}>
+            <HomeRail
+              activeTag={topic}
+              onTagSelect={(slug) => setParam("topic", slug)}
+            />
+          </LayoutPanel>
+        }
+      />
     );
   }
 
