@@ -19,6 +19,7 @@ import { formatDate } from "@/lib/content";
 import {
   createDiscussionReply,
   getDiscussion,
+  imageProxyUrl
 } from "@/lib/api";
 
 type ReplyAuthor = {
@@ -182,7 +183,7 @@ export default function DiscussionPage() {
         <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
           <Avatar
             name={discussion.author?.name ?? "Author"}
-            src={discussion.author?.avatarUrl ?? undefined}
+            src={imageProxyUrl(discussion.author?.avatarUrl) ?? undefined}
             size="sm"
           />
           <Link

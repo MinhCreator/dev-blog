@@ -13,10 +13,7 @@ import { Label } from "@/components/ui/label";
 import { authLogin, authRegister, type Author } from "@/lib/api";
 import { useSession } from "@/components/session";
 import { X, Eye, EyeOff, Check } from "lucide-react";
-import {
-  checkStrength,
-  getStrengthText,
-} from "@/lib/strengthChecker";
+import { checkStrength, getStrengthText } from "@/lib/strengthChecker";
 import { cn } from "@/lib/utils";
 import {
   Divider,
@@ -94,37 +91,46 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
   }, [strength]);
 
   // validate a single field on blur
-  const validateField = useCallback((name: string, value: string): string | undefined => {
-    if (name === "email") {
-      if (!value.trim()) return "Email is required";
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Enter a valid email address";
+  const validateField = useCallback(
+    (name: string, value: string): string | undefined => {
+      if (name === "email") {
+        if (!value.trim()) return "Email is required";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+          return "Enter a valid email address";
+        return undefined;
+      }
+      if (name === "password") {
+        if (!value.trim()) return "Password is required";
+        if (mode === "register" && strengthScore < 5)
+          return "Password doesn't meet all requirements";
+        return undefined;
+      }
+      if (name === "firstName" && mode === "register") {
+        if (!value.trim()) return "First name is required";
+        return undefined;
+      }
+      if (name === "lastName" && mode === "register") {
+        if (!value.trim()) return "Last name is required";
+        return undefined;
+      }
       return undefined;
-    }
-    if (name === "password") {
-      if (!value.trim()) return "Password is required";
-      if (mode === "register" && strengthScore < 5) return "Password doesn't meet all requirements";
-      return undefined;
-    }
-    if (name === "firstName" && mode === "register") {
-      if (!value.trim()) return "First name is required";
-      return undefined;
-    }
-    if (name === "lastName" && mode === "register") {
-      if (!value.trim()) return "Last name is required";
-      return undefined;
-    }
-    return undefined;
-  }, [mode, strengthScore]);
+    },
+    [mode, strengthScore],
+  );
 
   // validate all fields; returns true if form is valid
   const validateAll = useCallback((): boolean => {
     const next: FieldErrors = {};
     if (!email.trim()) next.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Enter a valid email address";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      next.email = "Enter a valid email address";
     if (!password.trim()) next.password = "Password is required";
-    else if (mode === "register" && strengthScore < 5) next.password = "Password doesn't meet all requirements";
-    if (mode === "register" && !firstName.trim()) next.firstName = "First name is required";
-    if (mode === "register" && !lastName.trim()) next.lastName = "Last name is required";
+    else if (mode === "register" && strengthScore < 5)
+      next.password = "Password doesn't meet all requirements";
+    if (mode === "register" && !firstName.trim())
+      next.firstName = "First name is required";
+    if (mode === "register" && !lastName.trim())
+      next.lastName = "Last name is required";
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   }, [email, password, firstName, lastName, mode, strengthScore]);
@@ -183,14 +189,20 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
     5: "w-full",
   };
 
-  const fillColor = strengthScore <= 2 ? "--color-error" : strengthScore <= 4 ? "--color-accent" : "--color-success";
+  const fillColor =
+    strengthScore <= 2
+      ? "--color-error"
+      : strengthScore <= 4
+        ? "--color-accent"
+        : "--color-success";
 
   return (
     <Form
       onSubmit={submit}
       className={
-        "flex flex-col gap-4 p-5 min-w-0 max-w-md w-full rounded-md bg-[var(--color-background-card)] overflow-y-auto"
-      }>
+        "flex flex-col gap-4 p-5 min-w-0 max-w-md w-full rounded-md bg-[var(--color-background-card)] overflow-y-auto max-h-full no-scrollbar"
+      }
+    >
       <VStack gap={0}>
         <HStack
           justify="between"
@@ -200,7 +212,10 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           className="min-w-0"
         >
           <VStack gap={0} className="min-w-0">
-            <Heading level={3} className="text-sm font-semibold leading-none text-[var(--color-text-primary)]">
+            <Heading
+              level={3}
+              className="text-sm font-semibold leading-none text-[var(--color-text-primary)]"
+            >
               {mode === "signin" ? "Sign in" : "Create account"}
             </Heading>
             {serverError && (
@@ -224,7 +239,8 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
               size="sm"
               onClick={onClose}
               aria-label="Close"
-              className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}>
+              className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}
+            >
               <X size={25} aria-hidden="true" />
             </Button>
           </StackItem>
@@ -247,10 +263,17 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             }}
             required
             aria-invalid={touched.email ? !!fieldErrors.email : undefined}
-            aria-describedby={touched.email && fieldErrors.email ? "email-error" : undefined}
+            aria-describedby={
+              touched.email && fieldErrors.email ? "email-error" : undefined
+            }
           />
           {touched.email && fieldErrors.email ? (
-            <Text id="email-error" size="2xs" color="secondary" className="text-[var(--color-error)]">
+            <Text
+              id="email-error"
+              size="2xs"
+              color="secondary"
+              className="text-[var(--color-error)]"
+            >
               {fieldErrors.email}
             </Text>
           ) : null}
@@ -269,11 +292,22 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
                   const err = validateField("firstName", firstName);
                   setFieldErrors((prev) => ({ ...prev, firstName: err }));
                 }}
-                aria-invalid={touched.firstName ? !!fieldErrors.firstName : undefined}
-                aria-describedby={touched.firstName && fieldErrors.firstName ? "firstName-error" : undefined}
+                aria-invalid={
+                  touched.firstName ? !!fieldErrors.firstName : undefined
+                }
+                aria-describedby={
+                  touched.firstName && fieldErrors.firstName
+                    ? "firstName-error"
+                    : undefined
+                }
               />
               {touched.firstName && fieldErrors.firstName ? (
-                <Text id="firstName-error" size="2xs" color="secondary" className="text-[var(--color-error)]">
+                <Text
+                  id="firstName-error"
+                  size="2xs"
+                  color="secondary"
+                  className="text-[var(--color-error)]"
+                >
                   {fieldErrors.firstName}
                 </Text>
               ) : null}
@@ -289,11 +323,22 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
                   const err = validateField("lastName", lastName);
                   setFieldErrors((prev) => ({ ...prev, lastName: err }));
                 }}
-                aria-invalid={touched.lastName ? !!fieldErrors.lastName : undefined}
-                aria-describedby={touched.lastName && fieldErrors.lastName ? "lastName-error" : undefined}
+                aria-invalid={
+                  touched.lastName ? !!fieldErrors.lastName : undefined
+                }
+                aria-describedby={
+                  touched.lastName && fieldErrors.lastName
+                    ? "lastName-error"
+                    : undefined
+                }
               />
               {touched.lastName && fieldErrors.lastName ? (
-                <Text id="lastName-error" size="2xs" color="secondary" className="text-[var(--color-error)]">
+                <Text
+                  id="lastName-error"
+                  size="2xs"
+                  color="secondary"
+                  className="text-[var(--color-error)]"
+                >
                   {fieldErrors.lastName}
                 </Text>
               ) : null}
@@ -301,47 +346,61 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        <VStack gap={1} className="min-w-0 relative">
+        <VStack gap={1} className="min-w-0">
           <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            type={isVisible ? "text" : "password"}
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onBlur={() => {
-              markTouched("password");
-              const err = validateField("password", password);
-              setFieldErrors((prev) => ({ ...prev, password: err }));
-            }}
-            required
-            aria-invalid={touched.password ? !!fieldErrors.password : undefined}
-            aria-label="Password"
-            aria-describedby={[
-              touched.password && fieldErrors.password ? "password-error" : null,
-              mode === "register" ? "password-strength" : null,
-            ]
-              .filter(Boolean)
-              .join(" ") || undefined}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={toggleVisibility}
-            aria-label={isVisible ? "Hide password" : "Show password"}
-            aria-pressed={isVisible}
-            aria-controls="password"
-            className="absolute right-3 top-[calc(50%-6px)] z-10 p-1 text-[var(--color-text-secondary)] rounded-md focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] transition-colors hover:text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
-          >
-            {isVisible ? (
-              <EyeOff size={20} aria-hidden="true" />
-            ) : (
-              <Eye size={20} aria-hidden="true" />
-            )}
-          </Button>
+          <StackItem className="relative min-w-0">
+            <Input
+              id="password"
+              type={isVisible ? "text" : "password"}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => {
+                markTouched("password");
+                const err = validateField("password", password);
+                setFieldErrors((prev) => ({ ...prev, password: err }));
+              }}
+              required
+              aria-invalid={
+                touched.password ? !!fieldErrors.password : undefined
+              }
+              aria-label="Password"
+              aria-describedby={
+                [
+                  touched.password && fieldErrors.password
+                    ? "password-error"
+                    : null,
+                  mode === "register" ? "password-strength" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+            />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={toggleVisibility}
+              aria-label={isVisible ? "Hide password" : "Show password"}
+              aria-pressed={isVisible}
+              aria-controls="password"
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-1 text-[var(--color-text-secondary)] rounded-md focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] transition-colors hover:text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
+            >
+              {isVisible ? (
+                <EyeOff size={20} aria-hidden="true" />
+              ) : (
+                <Eye size={20} aria-hidden="true" />
+              )}
+            </Button>
+          </StackItem>
           {touched.password && fieldErrors.password ? (
-            <Text id="password-error" size="2xs" color="secondary" className="text-[var(--color-error)]">
+            <Text
+              id="password-error"
+              size="2xs"
+              color="secondary"
+              className="text-[var(--color-error)]"
+            >
               {fieldErrors.password}
             </Text>
           ) : null}
@@ -367,32 +426,41 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
                 id="password-strength"
                 type="supporting"
                 size="sm"
-                className="mb-2 text-[var(--color-text-primary)]"
+                className="mb-[-1px] mt-[-1em] text-[var(--color-text-primary)]"
               >
                 {getStrengthText(strengthScore)}. Must contain:
               </Text>
 
-              <ul
-                className="space-y-1"
-                aria-label="Password requirements"
-              >
+              <ul className="space-y-[-1px]" aria-label="Password requirements">
                 {strength.map((req, index) => (
                   <li key={index} className="flex items-center space-x-2">
                     {req.met ? (
-                      <Check size={16} className="text-[var(--color-success)]" aria-hidden="true" />
+                      <Check
+                        size={16}
+                        className="text-[var(--color-success)]"
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <X size={16} className="text-[var(--color-text-secondary)]" aria-hidden="true" />
+                      <X
+                        size={16}
+                        className="text-[var(--color-text-secondary)]"
+                        aria-hidden="true"
+                      />
                     )}
                     <Text
                       type="code"
                       size="2xs"
                       className={cn(
-                        req.met ? "text-[var(--color-success)]" : "text-[var(--color-text-secondary)]",
+                        req.met
+                          ? "text-[var(--color-success)]"
+                          : "text-[var(--color-text-secondary)]",
                       )}
                     >
                       {req.text}
                       <Text className="sr-only">
-                        {req.met ? " - Requirement met" : " - Requirement not met"}
+                        {req.met
+                          ? " - Requirement met"
+                          : " - Requirement not met"}
                       </Text>
                     </Text>
                   </li>
@@ -407,35 +475,76 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           variant="default"
           size="sm"
           className="w-full"
-          disabled={loading || !email || !password}>
+          disabled={loading || !email || !password}
+        >
           {mode === "signin" ? "Sign in" : "Create account"}
         </Button>
       </VStack>
 
-      <Divider className="my-4" />
+      <Divider className="my-0" />
 
-      <VStack gap={1} className="min-w-0">
-        <HStack gap={1} vAlign="center" className="text-sm text-[var(--color-text-secondary)] mt-2">
+      {/* <VStack gap={1} className="min-w-0">
+        <HStack
+          gap={1}
+          vAlign="center"
+          className={cn(
+            mode === "signin" ? "hidden" : "",
+            "text-sm text-[var(--color-text-secondary)] mt-2",
+          )}
+        >
           <Text>Already have an account?</Text>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setMode("signin")}
-            disabled={mode === "signin"}>
+            disabled={mode === "signin"}
+          >
             Sign in
           </Button>
         </HStack>
       </VStack>
 
       <VStack gap={1} className="min-w-0">
-        <HStack gap={1} vAlign="center" className="text-sm text-[var(--color-text-secondary)]">
+        <HStack
+          gap={1}
+          vAlign="center"
+          className={cn(
+            mode === "register" ? "hidden" : "",
+            "text-sm text-[var(--color-text-secondary)]",
+          )}
+        >
           <Text>New to Kernel?</Text>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setMode("register")}
-            disabled={mode === "register"}>
+            disabled={mode === "register"}
+          >
             Create account
+          </Button>
+        </HStack>
+      </VStack> */}
+
+      <VStack gap={1} className="min-w-0">
+        <HStack
+          gap={1}
+          vAlign="center"
+          className={"text-sm text-[var(--color-text-secondary)] mt-1"}
+        >
+          <Text>
+            {mode === "register"
+              ? "Already have an account?"
+              : "New to Kernel?"}
+          </Text>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              mode === "signin" ? setMode("register") : setMode("signin")
+            }
+            // disabled={mode === "signin"}
+          >
+            {mode === "register" ? "Sign in" : "Create account"}
           </Button>
         </HStack>
       </VStack>

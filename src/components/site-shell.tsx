@@ -54,6 +54,7 @@ import { Badge } from "@/components/ui/badge";
 import { SidebarNavItem } from "@/components/ui/sidebar-nav-item";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { Layout } from "@astryxdesign/core/Layout";
+import { imageProxyUrl } from "@/lib/api";
 
 const notifications: Notifications[] = [];
 
@@ -311,7 +312,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
                       <DropdownMenu
                         renderTrigger={(triggerProps) => (
                           <Avatar
-                            name={user?.name ?? undefined}
+                            src={imageProxyUrl(user?.avatarUrl) ?? undefined}
+                            // name={user?.name ?? undefined}
                             size="sm"
                             tooltip="Account menu"
                             {...triggerProps}
@@ -390,7 +392,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
                     width={440}
                   >
                     <Layout
-                      content={<AuthForm onClose={() => setIsAuthOpen(false)} />}
+                      content={
+                        <AuthForm onClose={() => setIsAuthOpen(false)} />
+                      }
                     />
                   </Dialog>
                 ) : null}

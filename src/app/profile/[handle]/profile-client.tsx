@@ -31,7 +31,7 @@ import { Eyebrow } from "@/components/eyebrow";
 import { useFollow, useSession } from "@/components/session";
 import {
   confirmImage,
-  getImageContentUrl,
+  imageProxyUrl,
   listPosts,
   presignImage,
   type Author,
@@ -107,77 +107,153 @@ export default function ProfileClient({ author }: { author: Author }) {
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
 
+  // async function uploadImage(kind: "avatar" | "cover", file: File) {
+  //   if (!isSignedIn) {
+  //     window.dispatchEvent(new Event("devblog:signin")); // mở dialog đăng nhập
+  //     return;
+  //   }
+  //   setUploading(kind);
+  //   setUploadProgress(0);
+  //   setUploadError(null);
+  //   try {
+  //     const purpose = kind === "avatar" ? "AVATAR" : "POST_COVER";
+  //     const { id: uploadId, uploadUrl } = await presignImage({
+  //       purpose,
+  //       contentType: file.type,
+  //       sizeBytes: file.size,
+  //       entityType: "PROFILE",
+  //       entityId: author.id,
+  //     });
+  //     setUploadProgress(10); // presigned URL obtained
+
+  //     // 2. PUT the bytes directly to R2 (exact Content-Type from the presign).
+  //     // Use XMLHttpRequest so we can report real upload progress; fetch has no
+  //     // onProgress and, crucially, does not throw on non-2xx responses, which
+  //     // previously left the FileUpload row stuck at PENDING.
+  //     await new Promise<void>((resolve, reject) => {
+  //       const xhr = new XMLHttpRequest();
+  //       xhrRef.current = xhr;
+  //       xhr.open("PUT", uploadUrl, true);
+  //       xhr.setRequestHeader("Content-Type", file.type);
+  //       let lastPercent = 0;
+  //       xhr.upload.onprogress = (e) => {
+  //         if (!e.lengthComputable) return;
+  //         const percent = 10 + Math.round((e.loaded / e.total) * 80); // 10% → 90%
+  //         if (percent !== lastPercent) {
+  //           lastPercent = percent;
+  //           setUploadProgress(percent);
+  //         }
+  //       };
+  //       xhr.onload = () => {
+  //         xhrRef.current = null;
+  //         if (xhr.status >= 200 && xhr.status < 300) {
+  //           setUploadProgress(92); // bytes landed in R2
+  //           resolve();
+  //         } else {
+  //           reject(
+  //             new Error(
+  //               `Upload to storage failed (${xhr.status}): ${xhr.responseText || xhr.statusText}`,
+  //             ),
+  //           );
+  //         }
+  //       };
+  //       xhr.onerror = () => {
+  //         xhrRef.current = null;
+  //         reject(new Error("Upload to storage failed: network error"));
+  //       };
+  //       xhr.ontimeout = () => {
+  //         xhrRef.current = null;
+  //         reject(new Error("Upload to storage failed: timed out"));
+  //       };
+  //       xhr.send(file);
+  //     });
+
+  //     // 3. Confirm the upload so it is marked COMPLETED.
+  //     await confirmImage(uploadId);
+  //     setUploadProgress(95);
+
+  //     // 4. Resolve the signed content URL.
+  //     const imageUrl = await getImageContentUrl(uploadId);
+  //     setUploadProgress(98);
+
+  //     // 5. Persist the URL on the user record (self-service /users/me).
+  //     const field = kind === "avatar" ? "avatarUrl" : "coverUrl";
+  //     const updated = await updateMe({ [field]: imageUrl });
+  //     setProfile((prev) => ({ ...prev, [field]: updated[field] }));
+  //     setUploadProgress(100);
+  //   } catch (err) {
+  //     const message = err instanceof Error ? err.message : String(err);
+  //     setUploadError(
+  //       message.includes("401") || message.includes("unauthorized")
+  //         ? "Please sign in to change your avatar."
+  //         : message || `Failed to update ${kind}.`,
+  //     );
+  //   } finally {
+  //     xhrRef.current = null;
+  //     setUploading(null);
+  //     setUploadProgress(0);
+  //   }
+  // }
+
   async function uploadImage(kind: "avatar" | "cover", file: File) {
     setUploading(kind);
     setUploadProgress(0);
     setUploadError(null);
     try {
+      // console.log("[DEBUG] 1. presignImage start");
       const purpose = kind === "avatar" ? "AVATAR" : "POST_COVER";
-      const { id: uploadId, uploadUrl } = await presignImage({
+      const { id: uploadId, uploadUrl, storagePath } = await presignImage({
         purpose,
         contentType: file.type,
         sizeBytes: file.size,
         entityType: "PROFILE",
         entityId: author.id,
       });
-      setUploadProgress(10); // presigned URL obtained
+      // console.log("[DEBUG] 1. presign done:", { uploadId });
 
-      // 2. PUT the bytes directly to R2 (exact Content-Type from the presign).
-      // Use XMLHttpRequest so we can report real upload progress; fetch has no
-      // onProgress and, crucially, does not throw on non-2xx responses, which
-      // previously left the FileUpload row stuck at PENDING.
+      // console.log("[DEBUG] 2. PUT bytes to R2 start");
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhrRef.current = xhr;
         xhr.open("PUT", uploadUrl, true);
         xhr.setRequestHeader("Content-Type", file.type);
-        let lastPercent = 0;
-        xhr.upload.onprogress = (e) => {
-          if (!e.lengthComputable) return;
-          const percent = 10 + Math.round((e.loaded / e.total) * 80); // 10% → 90%
-          if (percent !== lastPercent) {
-            lastPercent = percent;
-            setUploadProgress(percent);
-          }
-        };
         xhr.onload = () => {
           xhrRef.current = null;
           if (xhr.status >= 200 && xhr.status < 300) {
-            setUploadProgress(92); // bytes landed in R2
+            setUploadProgress(92);
             resolve();
           } else {
-            reject(
-              new Error(
-                `Upload to storage failed (${xhr.status}): ${xhr.responseText || xhr.statusText}`,
-              ),
-            );
+            reject(new Error(`Upload to storage failed (${xhr.status})`));
           }
         };
         xhr.onerror = () => {
           xhrRef.current = null;
           reject(new Error("Upload to storage failed: network error"));
         };
-        xhr.ontimeout = () => {
-          xhrRef.current = null;
-          reject(new Error("Upload to storage failed: timed out"));
-        };
         xhr.send(file);
       });
+      // console.log("[DEBUG] 2. PUT to R2 done");
 
-      // 3. Confirm the upload so it is marked COMPLETED.
+      // console.log("[DEBUG] 3. confirmImage start");
       await confirmImage(uploadId);
+      // console.log("[DEBUG] 3. confirm done");
       setUploadProgress(95);
 
-      // 4. Resolve the signed content URL.
-      const imageUrl = await getImageContentUrl(uploadId);
-      setUploadProgress(98);
+      // console.log("[DEBUG] 4. getImageContentUrl start");
+      // const imageUrl = await getImageContentUrl(uploadId);
+      // const imageUrl = `https://wmsos.dpdns.org/${storagePath}`;
+      // console.log("[DEBUG] 4. getImageContentUrl done:", imageUrl);
+      // setUploadProgress(98);
 
-      // 5. Persist the URL on the user record (self-service /users/me).
+      // console.log("[DEBUG] 5. updateMe start");
       const field = kind === "avatar" ? "avatarUrl" : "coverUrl";
-      const updated = await updateMe({ [field]: imageUrl });
+      // const updated = await updateMe({ [field]: imageUrl });
+      const updated = await updateMe({ [field]: storagePath });
+      // console.log("[DEBUG] 5. updateMe done:", updated);
       setProfile((prev) => ({ ...prev, [field]: updated[field] }));
       setUploadProgress(100);
     } catch (err) {
+      // console.error("[DEBUG] ERROR:", err);
       const message = err instanceof Error ? err.message : String(err);
       setUploadError(message || `Failed to update ${kind}.`);
     } finally {
@@ -259,10 +335,7 @@ export default function ProfileClient({ author }: { author: Author }) {
         >
           <Layout
             header={
-              <DialogHeader
-                title="Uploading image"
-                onOpenChange={() => {}}
-              />
+              <DialogHeader title="Uploading image" onOpenChange={() => {}} />
             }
             content={
               <LayoutContent padding={4} className="k-tab-safe">
@@ -301,7 +374,7 @@ export default function ProfileClient({ author }: { author: Author }) {
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={profile.coverUrl}
+              src={imageProxyUrl(profile.coverUrl)}
               alt={`Cover photo for ${profile.name ?? profile.handle}`}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -347,27 +420,24 @@ export default function ProfileClient({ author }: { author: Author }) {
       </StackItem>
       {uploadError && (
         <Text type="code" size="2xs" color="secondary" className="mt-1">
-          {uploading === "avatar" ? "Avatar: " : "Cover: "}{uploadError}
+          {uploading === "avatar" ? "Avatar: " : "Cover: "}
+          {uploadError}
         </Text>
       )}
 
       <Section variant="transparent" paddingBlock={4} paddingInline={4}>
         <VStack gap={5} className="min-w-0">
           <VStack gap={4} className="min-w-0">
-            <HStack
-              gap={4}
-              vAlign="start"
-              wrap="wrap"
-              className="min-w-0"
-            >
+            <HStack gap={4} vAlign="start" wrap="wrap" className="min-w-0">
               <StackItem className="relative -mt-16 rounded-full border-4 border-body bg-surface">
                 <Avatar
-                  src={profile.avatarUrl ?? undefined}
+                  src={imageProxyUrl(profile.avatarUrl) ?? undefined}
                   name={profile.name ?? undefined}
                   size="xl"
                   tooltip={false}
                 />
-                {isOwnProfile && (
+                
+                {isOwnProfile && isSignedIn && (
                   <Button
                     label="Change avatar"
                     variant="secondary"
@@ -401,13 +471,21 @@ export default function ProfileClient({ author }: { author: Author }) {
                     </Text>
                   ) : null}
                 </HStack>
-                <Text type="supporting" color="secondary" className="uppercase tracking-wide">
+                <Text
+                  type="supporting"
+                  color="secondary"
+                  className="uppercase tracking-wide"
+                >
                   {author.role}
                 </Text>
                 <HStack gap={3} vAlign="center" wrap="wrap">
                   {author.location ? (
                     <HStack gap={1} vAlign="center">
-                      <Icon icon={MapPin} size="xsm" className="text-secondary" />
+                      <Icon
+                        icon={MapPin}
+                        size="xsm"
+                        className="text-secondary"
+                      />
                       <Text type="code" size="2xs" color="secondary">
                         {author.location}
                       </Text>
@@ -415,7 +493,11 @@ export default function ProfileClient({ author }: { author: Author }) {
                   ) : null}
                   {joinedLabel ? (
                     <HStack gap={1} vAlign="center">
-                      <Icon icon={Calendar} size="xsm" className="text-secondary" />
+                      <Icon
+                        icon={Calendar}
+                        size="xsm"
+                        className="text-secondary"
+                      />
                       <Text type="code" size="2xs" color="secondary">
                         Joined {joinedLabel}
                       </Text>
@@ -441,7 +523,6 @@ export default function ProfileClient({ author }: { author: Author }) {
               {author.links?.github ? (
                 <Tooltip content={`github.com/${author.links.github}`}>
                   <Link
-                    
                     href={`https://github.com/${author.links.github}`}
                     color="secondary"
                     hasUnderline={false}
@@ -458,7 +539,6 @@ export default function ProfileClient({ author }: { author: Author }) {
               {author.links?.website ? (
                 <Tooltip content={author.links.website}>
                   <Link
-                    
                     href={`https://${author.links.website}`}
                     color="secondary"
                     hasUnderline={false}
@@ -475,7 +555,6 @@ export default function ProfileClient({ author }: { author: Author }) {
               {author.links?.twitter ? (
                 <Tooltip content={`x.com/${author.links.twitter}`}>
                   <Link
-                    
                     href={`https://x.com/${author.links.twitter}`}
                     color="secondary"
                     hasUnderline={false}
@@ -504,10 +583,20 @@ export default function ProfileClient({ author }: { author: Author }) {
                   index > 0 ? "ms-2" : ""
                 }`}
               >
-                <Text type="code" size="lg" weight="semibold" className="tabular-nums">
+                <Text
+                  type="code"
+                  size="lg"
+                  weight="semibold"
+                  className="tabular-nums"
+                >
                   {stat.value}
                 </Text>
-                <Text type="code" size="2xs" color="secondary" className="uppercase tracking-widest">
+                <Text
+                  type="code"
+                  size="2xs"
+                  color="secondary"
+                  className="uppercase tracking-widest"
+                >
                   {stat.label}
                 </Text>
               </VStack>
@@ -515,7 +604,12 @@ export default function ProfileClient({ author }: { author: Author }) {
           </HStack>
 
           {/* Contribution activity */}
-          <VStack gap={3} paddingInline={4} paddingBlock={4} className="rounded-lg border border-border bg-surface">
+          <VStack
+            gap={3}
+            paddingInline={4}
+            paddingBlock={4}
+            className="rounded-lg border border-border bg-surface"
+          >
             <HStack justify="between" vAlign="center" wrap="wrap">
               <VStack gap={0.5}>
                 <Text weight="semibold" size="sm">
@@ -532,11 +626,21 @@ export default function ProfileClient({ author }: { author: Author }) {
             </HStack>
             <HStack gap={1.5} vAlign="end" className="min-w-0">
               {contributionWeeks.map((week) => (
-                <VStack key={week.week} gap={1} className="min-w-0 flex-1 items-center">
+                <VStack
+                  key={week.week}
+                  gap={1}
+                  className="min-w-0 flex-1 items-center"
+                >
                   <VStack
                     className={`w-full max-w-8 rounded-sm ${weekBarClass(week.count, maxWeeklyArticles)}`}
                   />
-                  <Text type="code" size="2xs" color="secondary" maxLines={1} className="hidden sm:block">
+                  <Text
+                    type="code"
+                    size="2xs"
+                    color="secondary"
+                    maxLines={1}
+                    className="hidden sm:block"
+                  >
                     {week.week}
                   </Text>
                 </VStack>
@@ -590,11 +694,20 @@ export default function ProfileClient({ author }: { author: Author }) {
               </VStack>
             ) : (
               <EmptyState
-                icon={<PenLine className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
+                icon={
+                  <PenLine
+                    className="h-8 w-8 text-secondary"
+                    strokeWidth={1.5}
+                  />
+                }
                 title={`@${author.handle} has not published yet`}
                 description="Their first article will show up here, and on the community feed."
                 actions={
-                  <Button label="Read the latest on Kernel" variant="secondary" href="/"  />
+                  <Button
+                    label="Read the latest on Kernel"
+                    variant="secondary"
+                    href="/"
+                  />
                 }
               />
             )
@@ -607,11 +720,20 @@ export default function ProfileClient({ author }: { author: Author }) {
               </VStack>
             ) : (
               <EmptyState
-                icon={<Bookmark className="h-8 w-8 text-secondary" strokeWidth={1.5} />}
+                icon={
+                  <Bookmark
+                    className="h-8 w-8 text-secondary"
+                    strokeWidth={1.5}
+                  />
+                }
                 title="No bookmarks yet"
                 description="Tap the bookmark icon on any article to save it here."
                 actions={
-                  <Button label="Explore articles" variant="secondary" href="/explore" />
+                  <Button
+                    label="Explore articles"
+                    variant="secondary"
+                    href="/explore"
+                  />
                 }
               />
             )
@@ -624,18 +746,19 @@ export default function ProfileClient({ author }: { author: Author }) {
               <VStack gap={2}>
                 <Eyebrow>Writes about</Eyebrow>
                 <HStack gap={1.5} vAlign="center" wrap="wrap">
-                  {[...new Set(authorPosts.flatMap((post) => post.tags))].map((tag) => (
-                    <Link
-                      key={tag}
-                      
-                      href={`/explore?tag=${tag}`}
-                      color="secondary"
-                      hasUnderline={false}
-                      className="rounded-full bg-muted px-2.5 py-1 text-xs transition-colors hover:bg-accent-muted hover:text-accent"
-                    >
-                      #{tag}
-                    </Link>
-                  ))}
+                  {[...new Set(authorPosts.flatMap((post) => post.tags))].map(
+                    (tag) => (
+                      <Link
+                        key={tag}
+                        href={`/explore?tag=${tag}`}
+                        color="secondary"
+                        hasUnderline={false}
+                        className="rounded-full bg-muted px-2.5 py-1 text-xs transition-colors hover:bg-accent-muted hover:text-accent"
+                      >
+                        #{tag}
+                      </Link>
+                    ),
+                  )}
                 </HStack>
               </VStack>
               <HStack gap={2} vAlign="center" className="pt-1">

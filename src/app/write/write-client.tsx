@@ -10,6 +10,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Divider } from "@astryxdesign/core/Divider";
 import { FileInput } from "@astryxdesign/core/FileInput";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Markdown } from "@astryxdesign/core/Markdown";
@@ -32,7 +33,7 @@ import {
   Send,
   SquarePen,
 } from "lucide-react";
-import { listTags, createPost } from "@/lib/api";
+import { confirmImage, createPost, listTags, presignImage } from "@/lib/api";
 
 // CodeMirror needs browser APIs; Next.js only supports this SSR opt-out in Client Components.
 // Source: https://nextjs.org/docs/app/guides/lazy-loading#skipping-ssr
@@ -83,6 +84,11 @@ export default function WriteClient() {
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [cover, setCover] = useState<File | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [coverStoragePath, setCoverStoragePath] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const coverXhrRef = useRef<XMLHttpRequest | null>(null);
   const [activeTags, setActiveTags] = useState<Set<string>>(new Set(["systems"]));
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [savedAt, setSavedAt] = useState<string>("10:42");
@@ -162,8 +168,76 @@ export default function WriteClient() {
     }
     if (picked) {
       setCoverUrl(URL.createObjectURL(picked));
+    } else {
+      setCoverStoragePath(null);
+    }
+    setUploadError(null);
+    if (picked) {
+      void uploadCover(picked);
     }
   }, [coverUrl]);
+
+  async function uploadCover(file: File) {
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError(null);
+    try {
+      const { id: uploadId, uploadUrl, storagePath } = await presignImage({
+        purpose: "POST_COVER",
+        contentType: file.type,
+        sizeBytes: file.size,
+      });
+      setCoverStoragePath(storagePath);
+
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const xhr = new XMLHttpRequest();
+      coverXhrRef.current = xhr;
+      xhr.open("PUT", uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          setUploadProgress(Math.round((e.loaded / e.total) * 90));
+        }
+      };
+      xhr.onload = () => {
+        coverXhrRef.current = null;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          setUploadProgress(92);
+          resolve();
+        } else {
+          reject(new Error(`Upload to storage failed (${xhr.status})`));
+        }
+      };
+      xhr.onerror = () => {
+        coverXhrRef.current = null;
+        reject(new Error("Upload to storage failed: network error"));
+      };
+      xhr.send(file);
+      await promise;
+
+      await confirmImage(uploadId);
+      setUploadProgress(95);
+    } catch (err) {
+      coverXhrRef.current = null;
+      const message = err instanceof Error ? err.message : String(err);
+      setUploadError(message || "Failed to upload cover image.");
+      setUploading(false);
+      setUploadProgress(0);
+      throw err;
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function abortCoverUpload() {
+    if (coverXhrRef.current) {
+      coverXhrRef.current.abort();
+      coverXhrRef.current = null;
+    }
+    setUploading(false);
+    setUploadProgress(0);
+    setUploadError(null);
+  }
 
   const canPublish = title.trim().length > 0 && description.trim().length > 0 && activeTags.size > 0;
   const readMinutes = Math.ceil(body.trim().split(/\s+/).filter(Boolean).length / 200) || 1;
@@ -180,9 +254,19 @@ export default function WriteClient() {
         tags: [...activeTags],
         status: "PUBLISHED",
         readMinutes,
+        ...(coverStoragePath
+          ? {
+              coverSeed: coverStoragePath,
+              coverAlt: cover?.name ?? "Article cover",
+            }
+          : {}),
       });
       setIsPublished(true);
       setPublishStatus("published");
+      setCover(null);
+      setCoverUrl(null);
+      setCoverStoragePath(null);
+      setUploadProgress(0);
       router.push(`/post/${post.slug}`);
     } catch (err) {
       setPublishError(
@@ -258,15 +342,32 @@ export default function WriteClient() {
                   </HStack>
                 </VStack>
               ) : (
-                <FileInput
-                  label="Upload a cover image"
-                  accept="image/png,image/jpeg,image/webp"
-                  value={cover}
-                  onChange={handleCover}
-                  isOptional
-                  placeholder="Choose image"
-                  description="Optional. 1200×675 works best."
-                />
+                <>
+                  <FileInput
+                    label="Upload a cover image"
+                    accept="image/png,image/jpeg,image/webp"
+                    value={cover}
+                    onChange={handleCover}
+                    isOptional
+                    placeholder="Choose image"
+                    description="Optional. 1200×675 works best."
+                    isDisabled={uploading}
+                  />
+                  {uploadError && (
+                    <Text type="code" size="2xs" color="secondary">
+                      Cover upload failed: {uploadError}
+                    </Text>
+                  )}
+                  {uploading && (
+                    <VStack gap={1} className="min-w-0">
+                      <ProgressBar
+                        value={uploadProgress}
+                        label="Uploading cover…"
+                        hasValueLabel
+                      />
+                    </VStack>
+                  )}
+                </>
               )}
             </VStack>
           </VStack>

@@ -15,10 +15,7 @@ import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { MessageSquare, CheckCircle2 } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
-import {
-  createDiscussion,
-  listDiscussions,
-} from "@/lib/api";
+import { createDiscussion, listDiscussions, imageProxyUrl} from "@/lib/api";
 
 type DiscussionAuthor = {
   id: string;
@@ -85,18 +82,16 @@ export default function DiscussionsPage() {
             isAnswered?: boolean;
             activity?: string | null;
           }>) ?? []
-        ).map(
-          (d) => ({
-            id: d.id,
-            title: d.title,
-            authorId: d.authorId,
-            author: d.author ?? null,
-            tagSlugs: d.tagSlugs ?? [],
-            replies: d.replies ?? 0,
-            isAnswered: d.isAnswered ?? false,
-            activity: d.activity ?? "",
-          }),
-        );
+        ).map((d) => ({
+          id: d.id,
+          title: d.title,
+          authorId: d.authorId,
+          author: d.author ?? null,
+          tagSlugs: d.tagSlugs ?? [],
+          replies: d.replies ?? 0,
+          isAnswered: d.isAnswered ?? false,
+          activity: d.activity ?? "",
+        }));
         if (!cancelled) {
           setDiscussions(items);
           setHasLoadError(false);
@@ -114,142 +109,216 @@ export default function DiscussionsPage() {
   }, []);
 
   return (
-    <Layout height="fill" padding={0} content={
-      <LayoutContent padding={4} className="k-tab-safe">
-        <VStack gap={4} className="min-w-0">
-          <PageHeading
-            title="Discussions"
-            description="Ask, argue, and learn with the community. Best threads rise to the top."
-            eyebrow="Community"
-            actions={
-              <Button
-                label={createOpen ? "Cancel" : "Start a discussion"}
-                icon={<Icon icon={MessageSquare} size="sm" />}
-                variant={createOpen ? "ghost" : "primary"}
-                size="sm"
-                onClick={() => setCreateOpen(!createOpen)}
-              />
-            }
-          />
-          {createOpen && (
-            <VStack gap={2} className="min-w-0 max-w-lg">
-              {error && <Text color="secondary" size="sm">{error}</Text>}
-              <form onSubmit={handleCreate}>
-                <TextInput
-                  label="Title"
-                  placeholder="What do you want to discuss?"
-                  value={title}
-                  onChange={(v) => setTitle(v)}
+    <Layout
+      height="fill"
+      padding={0}
+      content={
+        <LayoutContent padding={4} className="k-tab-safe">
+          <VStack gap={4} className="min-w-0">
+            <PageHeading
+              title="Discussions"
+              description="Ask, argue, and learn with the community. Best threads rise to the top."
+              eyebrow="Community"
+              actions={
+                <Button
+                  label={createOpen ? "Cancel" : "Start a discussion"}
+                  icon={<Icon icon={MessageSquare} size="sm" />}
+                  variant={createOpen ? "ghost" : "primary"}
                   size="sm"
-                  isRequired
+                  onClick={() => setCreateOpen(!createOpen)}
                 />
-                <Text type="supporting" color="secondary" size="sm">
-                  Tags (comma-separated, e.g. typescript, react)
-                </Text>
-                <TextInput
-                  label="Tags"
-                  value={tagSlugs.join(", ")}
-                  onChange={(v) => setTagSlugs(v.split(",").map((t) => t.trim()).filter(Boolean))}
-                  size="sm"
-                />
-                <HStack gap={2} vAlign="center" className="mt-2">
-                  <Button label="Create discussion" variant="primary" size="sm" type="submit" isDisabled={creating || !title.trim()} />
-                  <Button label="Cancel" variant="ghost" size="sm" onClick={() => setCreateOpen(false)} />
-                </HStack>
-              </form>
-            </VStack>
-          )}
-          <Divider />
-          {loading ? (
-            <VStack gap={3} className="min-w-0" role="status" aria-busy="true" aria-label="Loading discussions">
-              {[0, 1, 2].map((row) => (
-                <VStack
-                  key={row}
-                  gap={2}
-                  paddingInline={4}
-                  paddingBlock={4}
-                  className="rounded-xl border border-border bg-surface"
-                >
-                  <HStack gap={2} vAlign="center">
-                    <StackItem className="h-6 w-6 rounded-full bg-muted" />
-                    <StackItem className="h-3 w-36 rounded bg-muted" />
+              }
+            />
+            {createOpen && (
+              <VStack gap={2} className="min-w-0 max-w-lg">
+                {error && (
+                  <Text color="secondary" size="sm">
+                    {error}
+                  </Text>
+                )}
+                <form onSubmit={handleCreate}>
+                  <TextInput
+                    label="Title"
+                    placeholder="What do you want to discuss?"
+                    value={title}
+                    onChange={(v) => setTitle(v)}
+                    size="sm"
+                    isRequired
+                  />
+                  <Text type="supporting" color="secondary" size="sm">
+                    Tags (comma-separated, e.g. typescript, react)
+                  </Text>
+                  <TextInput
+                    label="Tags"
+                    value={tagSlugs.join(", ")}
+                    onChange={(v) =>
+                      setTagSlugs(
+                        v
+                          .split(",")
+                          .map((t) => t.trim())
+                          .filter(Boolean),
+                      )
+                    }
+                    size="sm"
+                  />
+                  <HStack gap={2} vAlign="center" className="mt-2">
+                    <Button
+                      label="Create discussion"
+                      variant="primary"
+                      size="sm"
+                      type="submit"
+                      isDisabled={creating || !title.trim()}
+                    />
+                    <Button
+                      label="Cancel"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setCreateOpen(false)}
+                    />
                   </HStack>
-                  <StackItem className="h-5 w-2/3 rounded bg-muted" />
-                  <StackItem className="h-4 w-1/3 rounded bg-muted" />
-                </VStack>
-              ))}
-            </VStack>
-          ) : hasLoadError ? (
-            <EmptyState
-              title="Discussions couldn’t load"
-              description="We couldn’t reach the discussion list. Try again in a moment."
-              actions={
-                <Button
-                  label="Try again"
-                  variant="secondary"
-                  onClick={() => window.location.reload()}
-                />
-              }
-            />
-          ) : discussions.length === 0 ? (
-            <EmptyState
-              title="Start the first discussion"
-              description="Ask a focused question or share a problem you’re working through. The community can help you move forward."
-              actions={
-                <Button
-                  label="Start a discussion"
-                  variant="primary"
-                  onClick={() => setCreateOpen(true)}
-                />
-              }
-            />
-          ) : (
-            <VStack gap={3} className="min-w-0">
-              {discussions.map((d) => {
-                const author = d.author;
-                return (
-                  <VStack gap={2} key={d.id} paddingInline={4} paddingBlock={4} className="rounded-xl border border-border bg-surface transition-colors hover:border-accent/40">
-                    <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
-                      <Avatar
-                        name={author?.name ?? "Author"}
-                        src={author?.avatarUrl ?? undefined}
-                        size="sm"
-                      />
-                      <Link href={`/profile/${author?.handle ?? d.authorId}`} color="inherit" hasUnderline={false} maxLines={1}>
-                        <Text size="sm" weight="medium">{author?.name ?? "Author"}</Text>
-                      </Link>
-                      {d.activity ? (
-                        <Text type="code" size="2xs" color="secondary">
-                          · {d.activity}
-                        </Text>
-                      ) : null}
-                      {d.isAnswered ? (
-                        <Badge label="Answered" variant="success" icon={<Icon icon={CheckCircle2} size="xsm" />} />
-                      ) : null}
+                </form>
+              </VStack>
+            )}
+            <Divider />
+            {loading ? (
+              <VStack
+                gap={3}
+                className="min-w-0"
+                role="status"
+                aria-busy="true"
+                aria-label="Loading discussions"
+              >
+                {[0, 1, 2].map((row) => (
+                  <VStack
+                    key={row}
+                    gap={2}
+                    paddingInline={4}
+                    paddingBlock={4}
+                    className="rounded-xl border border-border bg-surface"
+                  >
+                    <HStack gap={2} vAlign="center">
+                      <StackItem className="h-6 w-6 rounded-full bg-muted" />
+                      <StackItem className="h-3 w-36 rounded bg-muted" />
                     </HStack>
-                    <Link href={`/discussions/${d.id}`} color="inherit" hasUnderline={true}>
-                      <Text size="base" weight="semibold" className="k-pretty">{d.title}</Text>
-                    </Link>
-                    <HStack gap={2} vAlign="center" wrap="wrap">
-                      {d.tagSlugs.map((t) => (
-                        <Link key={t} href={`/explore?tag=${t}`} color="secondary" hasUnderline={false} className="rounded-full bg-muted px-2 py-0.5 text-xs">
-                          #{t}
-                        </Link>
-                      ))}
-                      <HStack gap={1.5} vAlign="center" className="text-secondary">
-                        <Icon icon={MessageSquare} size="xsm" />
-                        <Text type="code" size="2xs" color="secondary">
-                          {d.replies} {d.replies === 1 ? "reply" : "replies"}
-                        </Text>
-                      </HStack>
-                    </HStack>
+                    <StackItem className="h-5 w-2/3 rounded bg-muted" />
+                    <StackItem className="h-4 w-1/3 rounded bg-muted" />
                   </VStack>
-                );
-              })}
-            </VStack>
-          )}
-        </VStack>
-      </LayoutContent>
-    } />
+                ))}
+              </VStack>
+            ) : hasLoadError ? (
+              <EmptyState
+                title="Discussions couldn’t load"
+                description="We couldn’t reach the discussion list. Try again in a moment."
+                actions={
+                  <Button
+                    label="Try again"
+                    variant="secondary"
+                    onClick={() => window.location.reload()}
+                  />
+                }
+              />
+            ) : discussions.length === 0 ? (
+              <EmptyState
+                title="Start the first discussion"
+                description="Ask a focused question or share a problem you’re working through. The community can help you move forward."
+                actions={
+                  <Button
+                    label="Start a discussion"
+                    variant="primary"
+                    onClick={() => setCreateOpen(true)}
+                  />
+                }
+              />
+            ) : (
+              <VStack gap={3} className="min-w-0">
+                {discussions.map((d) => {
+                  const author = d.author;
+                  return (
+                    <VStack
+                      gap={2}
+                      key={d.id}
+                      paddingInline={4}
+                      paddingBlock={4}
+                      className="rounded-xl border border-border bg-surface transition-colors hover:border-accent/40"
+                    >
+                      <HStack
+                        gap={2}
+                        vAlign="center"
+                        wrap="wrap"
+                        className="min-w-0"
+                      >
+                        <Avatar
+                          name={author?.name ?? "Author"}
+                          src={imageProxyUrl(author?.avatarUrl) ?? undefined}
+                          size="sm"
+                        />
+                        <Link
+                          href={`/profile/${author?.handle ?? d.authorId}`}
+                          color="inherit"
+                          hasUnderline={false}
+                          maxLines={1}
+                        >
+                          <Text size="sm" weight="medium">
+                            {author?.name ?? "Author"}
+                          </Text>
+                        </Link>
+                        {d.activity ? (
+                          <Text type="code" size="2xs" color="secondary">
+                            · {d.activity}
+                          </Text>
+                        ) : null}
+                        {d.isAnswered ? (
+                          <Badge
+                            label="Answered"
+                            variant="success"
+                            icon={<Icon icon={CheckCircle2} size="xsm" />}
+                          />
+                        ) : null}
+                      </HStack>
+                      <Link
+                        href={`/discussions/${d.id}`}
+                        color="inherit"
+                        hasUnderline={true}
+                      >
+                        <Text
+                          size="base"
+                          weight="semibold"
+                          className="k-pretty"
+                        >
+                          {d.title}
+                        </Text>
+                      </Link>
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        {d.tagSlugs.map((t) => (
+                          <Link
+                            key={t}
+                            href={`/explore?tag=${t}`}
+                            color="secondary"
+                            hasUnderline={false}
+                            className="rounded-full bg-muted px-2 py-0.5 text-xs"
+                          >
+                            #{t}
+                          </Link>
+                        ))}
+                        <HStack
+                          gap={1.5}
+                          vAlign="center"
+                          className="text-secondary"
+                        >
+                          <Icon icon={MessageSquare} size="xsm" />
+                          <Text type="code" size="2xs" color="secondary">
+                            {d.replies} {d.replies === 1 ? "reply" : "replies"}
+                          </Text>
+                        </HStack>
+                      </HStack>
+                    </VStack>
+                  );
+                })}
+              </VStack>
+            )}
+          </VStack>
+        </LayoutContent>
+      }
+    />
   );
 }

@@ -48,9 +48,7 @@ const PostSchema = z.object({
   comments: z.number(),
   isFeatured: z.boolean().nullable(),
   isStaffPick: z.boolean().nullable(),
-  cover: z
-    .object({ seed: z.string(), alt: z.string() })
-    .nullable(),
+  cover: z.object({ seed: z.string(), alt: z.string() }).nullable(),
   body: z.string(),
 });
 
@@ -256,19 +254,49 @@ export function searchPosts(params: {
 }
 
 export function getTrendingTags(limit = 10) {
-  return api.get<{ data: Array<{ slug: string; label: string; postCount: number }> }>(`/posts/trending/tags?limit=${limit}`);
+  return api.get<{
+    data: Array<{ slug: string; label: string; postCount: number }>;
+  }>(`/posts/trending/tags?limit=${limit}`);
 }
 
 export function getTrendingTopics(limit = 10) {
-  return api.get<{ data: Array<{ slug: string; label: string; description: string; postCount: number; tone: string }> }>(`/posts/trending/topics?limit=${limit}`);
+  return api.get<{
+    data: Array<{
+      slug: string;
+      label: string;
+      description: string;
+      postCount: number;
+      tone: string;
+    }>;
+  }>(`/posts/trending/topics?limit=${limit}`);
 }
 
 export function getPopularDevelopers(limit = 10) {
-  return api.get<{ data: Array<{ id: string; name: string; handle: string; bio: string | null; avatarUrl: string | null; followers: number; following: number; postCount: number }> }>(`/posts/trending/developers?limit=${limit}`);
+  return api.get<{
+    data: Array<{
+      id: string;
+      name: string;
+      handle: string;
+      bio: string | null;
+      avatarUrl: string | null;
+      followers: number;
+      following: number;
+      postCount: number;
+    }>;
+  }>(`/posts/trending/developers?limit=${limit}`);
 }
 
 export function getWeeklyHighlights(limit = 3) {
-  return api.get<{ data: Array<{ type: string; label: string; title: string; author: string; slug: string; reactions: number }> }>(`/posts/trending/weekly?limit=${limit}`);
+  return api.get<{
+    data: Array<{
+      type: string;
+      label: string;
+      title: string;
+      author: string;
+      slug: string;
+      reactions: number;
+    }>;
+  }>(`/posts/trending/weekly?limit=${limit}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -287,7 +315,11 @@ export function getTag(slug: string) {
   return api.get<any>(`/tags/${encodeURIComponent(slug)}`);
 }
 
-export function searchTags(params: { q: string; page?: number; limit?: number }) {
+export function searchTags(params: {
+  q: string;
+  page?: number;
+  limit?: number;
+}) {
   const qs = new URLSearchParams();
   qs.set("q", params.q);
   if (params.page) qs.set("page", String(params.page));
@@ -311,7 +343,11 @@ export function unfollowProfile(handle: string) {
   return api.del<any>(`/profiles/${encodeURIComponent(handle)}/follow`);
 }
 
-export function searchProfiles(params: { q: string; page?: number; limit?: number }) {
+export function searchProfiles(params: {
+  q: string;
+  page?: number;
+  limit?: number;
+}) {
   const qs = new URLSearchParams();
   qs.set("q", params.q);
   if (params.page) qs.set("page", String(params.page));
@@ -331,7 +367,10 @@ export function updateMe(body: any) {
 // Comments
 // ---------------------------------------------------------------------------
 
-export function listComments(postId: string, params?: { page?: number; limit?: number }) {
+export function listComments(
+  postId: string,
+  params?: { page?: number; limit?: number },
+) {
   const qs = new URLSearchParams();
   if (params?.page) qs.set("page", String(params.page));
   if (params?.limit) qs.set("limit", String(params.limit));
@@ -341,14 +380,24 @@ export function listComments(postId: string, params?: { page?: number; limit?: n
   return api.get<{ data: Comment[]; meta: any }>(path);
 }
 
-export function createComment(body: { postId: string; body: string; parentId?: string }) {
+export function createComment(body: {
+  postId: string;
+  body: string;
+  parentId?: string;
+}) {
   return api.post<Comment>("/comments", body);
 }
 
-export function toggleCommentReaction(id: string, type: "LIKE" | "LOVE" = "LIKE") {
-  return api.post<{ action: string; type: string }>(`/comments/${id}/reactions`, {
-    type,
-  });
+export function toggleCommentReaction(
+  id: string,
+  type: "LIKE" | "LOVE" = "LIKE",
+) {
+  return api.post<{ action: string; type: string }>(
+    `/comments/${id}/reactions`,
+    {
+      type,
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -400,10 +449,15 @@ export async function getImageContentUrl(id: string): Promise<string> {
         : undefined,
     },
   );
-  if (!res.ok) {
+
+  if (res.status !== 302 && !res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body?.error?.message || `Request failed ${res.status}`);
   }
+  // if (!res.ok) {
+  //   const body = await res.json().catch(() => ({}));
+  //   throw new Error(body?.error?.message || `Request failed ${res.status}`);
+  // }
   const location = res.headers.get("location");
   if (!location) {
     throw new Error("No content URL returned for image");
@@ -411,6 +465,16 @@ export async function getImageContentUrl(id: string): Promise<string> {
   return location;
 }
 
+/** Resolves the link GET (content) URL for a completed upload. Follows the 302 redirect. */
+export function imageProxyUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+
+  const base_dns = process.env.NEXT_PUBLIC_IMAGE_URL?.replace(/\$/, "");
+
+  if (!base_dns) return path;
+  return `${base_dns}/${path.replace(/^\//, "")}`;
+  // return `/api/proxy/image-content?path=${encodeURIComponent(path)}`;
+}
 // ---------------------------------------------------------------------------
 // Discussions
 // ---------------------------------------------------------------------------
@@ -442,7 +506,11 @@ export function createDiscussionReply(id: string, body: { body: string }) {
   return api.post<any>(`/discussions/${id}/replies`, body);
 }
 
-export function searchDiscussions(params: { q: string; page?: number; limit?: number }) {
+export function searchDiscussions(params: {
+  q: string;
+  page?: number;
+  limit?: number;
+}) {
   const qs = new URLSearchParams();
   qs.set("q", params.q);
   if (params.page) qs.set("page", String(params.page));
