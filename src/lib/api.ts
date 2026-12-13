@@ -465,16 +465,6 @@ export async function getImageContentUrl(id: string): Promise<string> {
   return location;
 }
 
-/** Resolves the link GET (content) URL for a completed upload. Follows the 302 redirect. */
-export function imageProxyUrl(path?: string | null): string | undefined {
-  if (!path) return undefined;
-
-  const base_dns = process.env.NEXT_PUBLIC_IMAGE_URL?.replace(/\$/, "");
-
-  if (!base_dns) return path;
-  return `${base_dns}/${path.replace(/^\//, "")}`;
-  // return `/api/proxy/image-content?path=${encodeURIComponent(path)}`;
-}
 // ---------------------------------------------------------------------------
 // Discussions
 // ---------------------------------------------------------------------------

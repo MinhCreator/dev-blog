@@ -15,7 +15,7 @@ import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { MessageSquare, CheckCircle2 } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
-import { createDiscussion, listDiscussions, imageProxyUrl} from "@/lib/api";
+import { createDiscussion, listDiscussions} from "@/lib/api";
 
 type DiscussionAuthor = {
   id: string;
@@ -249,7 +249,7 @@ export default function DiscussionsPage() {
                       >
                         <Avatar
                           name={author?.name ?? "Author"}
-                          src={imageProxyUrl(author?.avatarUrl) ?? undefined}
+                          src={author?.avatarUrl ?? undefined}
                           size="sm"
                         />
                         <Link

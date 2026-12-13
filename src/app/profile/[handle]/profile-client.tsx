@@ -31,7 +31,6 @@ import { Eyebrow } from "@/components/eyebrow";
 import { useFollow, useSession } from "@/components/session";
 import {
   confirmImage,
-  imageProxyUrl,
   listPosts,
   presignImage,
   type Author,
@@ -374,7 +373,7 @@ export default function ProfileClient({ author }: { author: Author }) {
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={imageProxyUrl(profile.coverUrl)}
+              src={profile.coverUrl ?? undefined}
               alt={`Cover photo for ${profile.name ?? profile.handle}`}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -431,7 +430,7 @@ export default function ProfileClient({ author }: { author: Author }) {
             <HStack gap={4} vAlign="start" wrap="wrap" className="min-w-0">
               <StackItem className="relative -mt-16 rounded-full border-4 border-body bg-surface">
                 <Avatar
-                  src={imageProxyUrl(profile.avatarUrl) ?? undefined}
+                  src={profile.avatarUrl ?? undefined}
                   name={profile.name ?? undefined}
                   size="xl"
                   tooltip={false}

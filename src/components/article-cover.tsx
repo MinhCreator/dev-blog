@@ -3,7 +3,6 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import type { Post } from "@/lib/api";
 import { coverUrl } from "@/lib/content";
-import { imageProxyUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type CoverPost = Pick<Post, "slug" | "title" | "tags" | "cover" | "readMinutes">;
@@ -35,12 +34,11 @@ export function ArticleCover({
   className,
 }: ArticleCoverProps) {
   if (post.cover) {
-    const uploaded = imageProxyUrl(post.cover.seed);
-    const isRemote = uploaded && /^https?:\/\//i.test(uploaded);
+    const isRemote = /^https?:\/\//i.test(post.cover.seed ?? "");
     return (
       <span className={cn("relative block h-full w-full", className)}>
         <Image
-          src={isRemote ? uploaded : coverUrl(post.cover.seed, variant === "thumb" ? 280 : 1280, variant === "thumb" ? 280 : 720)}
+          src={isRemote ? post.cover.seed : coverUrl(post.cover.seed, variant === "thumb" ? 280 : 1280, variant === "thumb" ? 280 : 720)}
           alt={post.cover.alt}
           fill
           priority={isPriority}
