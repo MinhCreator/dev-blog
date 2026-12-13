@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND_URL = process.env.BACKEND_URL;
 
-function buildUpstreamHeaders(req: NextRequest): HeadersInit {
+function buildresHeaders(req: NextRequest): HeadersInit {
   const headers: Record<string, string> = {};
   req.headers.forEach((value, key) => {
     if (key !== "host" && key !== "content-length") {
@@ -31,12 +31,12 @@ export async function GET(req: NextRequest) {
       method: "GET",
       credentials: "include",
       redirect: "manual",
-      headers: buildUpstreamHeaders(req),
+      headers: buildresHeaders(req),
     },
   );
 
   const responseHeaders = new Headers();
-  upstream.headers.forEach((value, key) => {
+  res.headers.forEach((value, key) => {
     if (
       key !== "connection" &&
       key !== "keep-alive" &&
@@ -52,14 +52,14 @@ export async function GET(req: NextRequest) {
       responseHeaders.set(key, value);
     }
   });
-  for (const cookie of upstream.headers.getSetCookie()) {
+  for (const cookie of res.headers.getSetCookie()) {
     responseHeaders.append("set-cookie", cookie);
   }
 
-  const body = upstream.body ? await upstream.arrayBuffer() : null;
+  const body = res.body ? await res.arrayBuffer() : null;
   return new NextResponse(body, {
-    status: upstream.status,
-    statusText: upstream.statusText,
+    status: res.status,
+    statusText: res.statusText,
     headers: responseHeaders,
   });
 }
