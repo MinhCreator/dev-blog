@@ -24,6 +24,7 @@ const AuthorSchema = z
     twitter: z.string().nullable(),
     avatarUrl: z.string().nullable(),
     coverUrl: z.string().nullable(),
+    notificationsEnabled: z.boolean(),
     followers: z.number(),
     following: z.number(),
     joined: z.string().nullable(),
@@ -506,4 +507,43 @@ export function searchDiscussions(params: {
   if (params.page) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
   return api.get<{ data: any[]; meta: any }>(`/discussions/search?${qs}`);
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+export interface NotificationItem {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  href: string;
+  time: string;
+  isUnread: boolean;
+}
+
+export function listNotifications(params?: {
+  page?: number;
+  limit?: number;
+  unreadOnly?: boolean;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.unreadOnly) qs.set("unread", "true");
+  const path = qs.toString() ? `/notifications?${qs}` : "/notifications";
+  return api.get<{ data: any[]; meta: any; unreadCount: number }>(path);
+}
+
+export function markNotificationRead(id: string) {
+  return api.patch<unknown>(`/notifications/${encodeURIComponent(id)}/read`);
+}
+
+export function markAllNotificationsRead() {
+  return api.post<{ status: string }>("/notifications/mark-all-read");
+}
+
+export function deleteNotification(id: string) {
+  return api.del<unknown>(`/notifications/${encodeURIComponent(id)}`);
 }

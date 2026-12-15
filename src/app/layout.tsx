@@ -8,6 +8,7 @@ import { AppLinkProvider } from "@/components/link-provider";
 import { SessionProvider, FollowProvider } from "@/components/session";
 import { SiteShell } from "@/components/site-shell";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
+import { ToastViewport } from "@astryxdesign/core/Toast";
 
 export const metadata: Metadata = {
   title: {
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <FollowProvider>
                 <Suspense fallback={<ShellSkeleton />}>
                   <SiteShell>{children}</SiteShell>
+                  <ToastViewport />
                 </Suspense>
               </FollowProvider>
             </SessionProvider>

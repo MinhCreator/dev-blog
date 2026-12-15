@@ -10,11 +10,13 @@ import {
   VStack,
   HStack,
   StackItem,
+  CheckboxInput,
 } from "@astryxdesign/core";
+import { updateMe } from "@/lib/api";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Text as CoreText } from "@astryxdesign/core/Text";
-import { User, Shield, Lock } from "lucide-react";
+import { User, Shield, Lock, Bell } from "lucide-react";
 
 export default function SettingsClient() {
   const { user, isSignedIn, logout } = useSession();
@@ -134,6 +136,30 @@ export default function SettingsClient() {
                 variant="destructive"
                 size="sm"
                 onClick={logout}
+              />
+            </HStack>
+              </VStack>
+            </VStack>
+
+        <Divider className="my-6" />
+
+        {/* Notifications section */}
+        <VStack gap={3} className="min-w-0">
+          <Heading level={2} className="text-sm uppercase tracking-widest text-secondary">
+            Notifications
+          </Heading>
+          <VStack gap={0} paddingBlock={4} paddingInline={4} className="rounded-lg border border-border bg-surface min-w-0">
+            <HStack gap={3} vAlign="center" className="min-w-0">
+              <StackItem className="shrink-0">
+                <Icon icon={Bell} size="sm" className="text-secondary" />
+              </StackItem>
+              <CheckboxInput
+                label="Email notifications"
+                description="Get notified when someone reacts to your post, comments, or follows you."
+                value={user.notificationsEnabled ?? true}
+                onChange={(checked) => {
+                  void updateMe({ notificationsEnabled: checked }).catch(() => {});
+                }}
               />
             </HStack>
           </VStack>

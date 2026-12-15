@@ -49,6 +49,7 @@ function toAuthor(user: any): Author {
     },
     followers: user.followers ?? 0,
     following: user.following ?? 0,
+    notificationsEnabled: user.notificationsEnabled ?? true,
     joined: user.joined ?? user.createdAt ?? "",
   };
 }
