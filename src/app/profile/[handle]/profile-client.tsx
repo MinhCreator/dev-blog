@@ -504,14 +504,16 @@ export default function ProfileClient({ author }: { author: Author }) {
                   ) : null}
                 </HStack>
               </VStack>
-              <HStack gap={2} vAlign="center" className="pt-2">
-                <Button
-                  label={isFollowed ? "Following" : "Follow"}
-                  variant={isFollowed ? "ghost" : "primary"}
-                  size="sm"
-                  onClick={() => toggleFollow(author.handle)}
-                />
-              </HStack>
+              {isSignedIn && !isOwnProfile && (
+                <HStack gap={2} vAlign="center" className="pt-2">
+                  <Button
+                    label={isFollowed ? "Following" : "Follow"}
+                    variant={isFollowed ? "ghost" : "primary"}
+                    size="sm"
+                    onClick={() => toggleFollow(author.handle)}
+                  />
+                </HStack>
+              )}
             </HStack>
 
             <Text color="secondary" maxLines={3} className="k-pretty max-w-2xl">

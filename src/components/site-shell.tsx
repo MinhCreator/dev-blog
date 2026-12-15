@@ -93,13 +93,12 @@ export function SiteShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    void (async () => {
+      await loadNotifications();
+    })();
     const interval = setInterval(loadNotifications, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [loadNotifications]);
-
-  void (async () => {
-    await loadNotifications();
-  })();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();

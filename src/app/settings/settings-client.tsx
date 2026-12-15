@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { PageHeading } from "@/components/page-heading";
 import { useSession } from "@/components/session";
 import {
@@ -11,6 +12,7 @@ import {
   HStack,
   StackItem,
   CheckboxInput,
+  TextInput,
 } from "@astryxdesign/core";
 import { updateMe } from "@/lib/api";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -20,6 +22,44 @@ import { User, Shield, Lock, Bell } from "lucide-react";
 
 export default function SettingsClient() {
   const { user, isSignedIn, logout } = useSession();
+
+  const [drafts, setDrafts] = useState({
+    name: user?.name ?? "",
+    firstName: user?.firstName ?? "",
+    lastName: user?.lastName ?? "",
+    location: user?.location ?? "",
+    bio: user?.bio ?? "",
+    website: user?.links?.website ?? "",
+    twitter: user?.links?.twitter ?? "",
+    github: user?.links?.github ?? "",
+  });
+  const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
+  const [savingFields, setSavingFields] = useState<Set<string>>(new Set());
+
+  const saveProfileField = async (field: string) => {
+    const value = (drafts as Record<string, string>)[field];
+    setSavingFields((prev) => {
+      const next = new Set(prev);
+      next.add(field);
+      return next;
+    });
+    try {
+      await updateMe({ [field]: value || null });
+      setDirtyFields((prev) => {
+        const next = new Set(prev);
+        next.delete(field);
+        return next;
+      });
+    } catch {
+      // keep field dirty so the user can retry
+    } finally {
+      setSavingFields((prev) => {
+        const next = new Set(prev);
+        next.delete(field);
+        return next;
+      });
+    }
+  };
 
   if (!isSignedIn || !user) {
     return (
@@ -94,22 +134,175 @@ export default function SettingsClient() {
                 <CoreText size="2xs">View profile</CoreText>
               </Link>
             </HStack>
-            {user.bio ? (
-              <VStack gap={1} className="mt-3 min-w-0">
-                <CoreText type="supporting" color="secondary" size="sm">
-                  Bio
-                </CoreText>
-                <CoreText className="k-pretty">{user.bio}</CoreText>
-              </VStack>
-            ) : null}
-            {user.location ? (
-              <VStack gap={1} className="mt-3 min-w-0">
-                <CoreText type="supporting" color="secondary" size="sm">
-                  Location
-                </CoreText>
-                <CoreText className="k-pretty">{user.location}</CoreText>
-              </VStack>
-            ) : null}
+            <TextInput
+              label="Name"
+              value={drafts.name}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, name: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("name");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("name") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("name")}
+                onClick={() => saveProfileField("name")}
+              />
+            )}
+            <TextInput
+              label="First name"
+              value={drafts.firstName}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, firstName: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("firstName");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("firstName") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("firstName")}
+                onClick={() => saveProfileField("firstName")}
+              />
+            )}
+            <TextInput
+              label="Last name"
+              value={drafts.lastName}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, lastName: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("lastName");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("lastName") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("lastName")}
+                onClick={() => saveProfileField("lastName")}
+              />
+            )}
+            <TextInput
+              label="Location"
+              value={drafts.location}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, location: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("location");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("location") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("location")}
+                onClick={() => saveProfileField("location")}
+              />
+            )}
+            <TextInput
+              label="Bio"
+              value={drafts.bio}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, bio: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("bio");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("bio") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("bio")}
+                onClick={() => saveProfileField("bio")}
+              />
+            )}
+            <TextInput
+              label="Website"
+              type="url"
+              value={drafts.website}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, website: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("website");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("website") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("website")}
+                onClick={() => saveProfileField("website")}
+              />
+            )}
+            <TextInput
+              label="Twitter"
+              value={drafts.twitter}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, twitter: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("twitter");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("twitter") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("twitter")}
+                onClick={() => saveProfileField("twitter")}
+              />
+            )}
+            <TextInput
+              label="GitHub"
+              value={drafts.github}
+              onChange={(value) => {
+                setDrafts((prev) => ({ ...prev, github: value }));
+                setDirtyFields((prev) => {
+                  const next = new Set(prev);
+                  next.add("github");
+                  return next;
+                });
+              }}
+            />
+            {dirtyFields.has("github") && (
+              <Button
+                label="Save"
+                size="sm"
+                variant="ghost"
+                isDisabled={savingFields.has("github")}
+                onClick={() => saveProfileField("github")}
+              />
+            )}
           </VStack>
         </VStack>
 
