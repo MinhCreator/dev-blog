@@ -65,7 +65,7 @@ dev-blog/
 │   │       └── sidebar-nav-item.tsx
 │   ├── lib/                    # Core utilities
 │   │   ├── api.ts              # Zod-validated fetch client + API functions
-│   │   ├── content.ts          # Content utilities (date formatting, cover URLs, community notes)
+│   │   ├── content.ts          # Content utilities (date formatting, cover URLs)
 │   │   ├── format.ts           # Formatting helpers
 │   │   ├── searchParams.ts     # useMatchedParams hook for search params
 │   │   ├── utils.ts            # cn() className helper
