@@ -2,7 +2,7 @@
 
 A Next.js 16 App Router developer community platform ("Kernel") for technical articles, tutorials, open-source write-ups, and discussions. Built with React 19, TypeScript, Tailwind CSS 4, and the Astryx design system (v0.7.17). Package manager: bun 1.4.4.
 
-The frontend consumes the separate **Kernel Blog API** backend (`blog-backend/`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. It calls `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api`) via a Zod-validated fetch client in `src/lib/api.ts`. Auth is JWT access/refresh (HttpOnly cookie on the backend; the frontend stores the access token in `localStorage` under `devblog_access_token` and sends it as `Authorization: Bearer`).
+The frontend consumes the separate **Kernel Blog API** backend (`blog-backend/`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. It calls `BACKEND_URL` (default `http://localhost:3000/api`) via a Zod-validated fetch client in `src/lib/api.ts`. Auth is JWT access/refresh (HttpOnly cookie on the backend; the frontend stores the access token in `localStorage` under `devblog_access_token` and sends it as `Authorization: Bearer`).
 
 ---
 
@@ -107,7 +107,7 @@ dev-blog/
 
 ## Frontend API Client (`src/lib/api.ts`)
 
-Zod-validated fetch client. Base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api`). Access token stored in memory and `localStorage` (`devblog_access_token`), sent as `Authorization: Bearer`.
+Zod-validated fetch client. Base URL from `BACKEND_URL` (default `http://localhost:3000/api`). Access token stored in memory and `localStorage` (`devblog_access_token`), sent as `Authorization: Bearer`.
 
 **Auth**: `authLogin`, `authRegister`, `authMe`, `authRefresh`, `authLogout`  
 **Posts**: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `togglePostReaction`, `searchPosts`, `getTrendingTags`, `getTrendingTopics`, `getPopularDevelopers`, `getWeeklyHighlights`  
@@ -159,8 +159,10 @@ Copy `.env.example` to `.env` and adjust:
 
 ```bash
 # Kernel Dev Blog — Frontend
-NEXT_PUBLIC_API_URL=http://localhost:3000/api  # Backend API URL (Express 5)
-IMAGE_DNS=                                     # Base DNS for image proxy (optional)
+BACKEND_URL=http://localhost:3000/api  # Backend API URL (Express 5)
+
+# Production: set in your hosting dashboard (e.g. Vercel)
+# BACKEND_URL=https://your-backend.vercel.app/api
 ```
 
 ---
@@ -187,7 +189,7 @@ It has its own `AGENTS.md`, `package.json`, `prisma/schema.prisma`, tests, and A
 
 The easiest way to deploy the Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
-Set `NEXT_PUBLIC_API_URL` in the Vercel dashboard to your deployed backend URL (e.g., `https://api.yourdomain.com/api`).
+Set `BACKEND_URL` in the Vercel dashboard to your deployed backend URL (e.g., `https://api.yourdomain.com/api`).
 
 ### Backend (Vercel / Traditional)
 

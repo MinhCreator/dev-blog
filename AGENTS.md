@@ -27,7 +27,7 @@ The frontend consumes the separate **Kernel Blog API** backend (`/home/minhcreat
 - Lint: ESLint 9 with `eslint-config-next` (core-web-vitals + typescript rules); ignores `.next`, `out`, `build`, `next-env.d.ts`, `themes/**`, `src/themes/**`
 - TypeScript 5, strict, path alias `@/*` → `./src/*`; `next-env.d.ts` and `*.tsbuildinfo` are gitignored/generated
 - Setup CSS (required once in app entry): `import "@astryxdesign/core/reset.css"; import "@astryxdesign/core/astryx.css";` — already imported via `src/app/globals.css`
-- `.env`: `BACKEND_URL=http://localhost:3001/api` (copy `.env.example` and adjust; example uses `http://localhost:3000/api`)
+- `.env`: `BACKEND_URL=http://localhost:3000/api` (copy `.env.example` and adjust; set `BACKEND_URL` to your backend URL in production)
 
 ## Project structure (frontend)
 
@@ -65,9 +65,8 @@ next.config.ts            images.remotePatterns (picsum.photos, fastly.picsum.ph
 babel.config.js           StyleX babel plugin (untracked, not committed)
 tailwind.config.js        Tailwind config (untracked)
 components.json           shadcn config (untracked)
-eslint.config.mjs         ESLint flat config (nextVitals + nextTs + global ignores)
+.eslint.config.mjs         ESLint flat config (nextVitals + nextTs + global ignores)
 .env / .env.example       Runtime config (BACKEND_URL)
-report/                   full-review.md — senior full-stack code review (2026-11-27)
 ```
 
 ## Conventions (Astryx v0.7.17)
@@ -113,7 +112,7 @@ Types exported: `Author`, `Post`, `Comment`.
 
 `/blog-backend` was removed from the root `.gitignore`, so it is now untracked rather than ignored. It has its own `AGENTS.md`, `package.json`, `prisma/schema.prisma`, tests, `.agents/skills`, and ADRs in `blog-backend/docs/adr/` — see `blog-backend/AGENTS.md` for full backend conventions, commands, data model, and API reference. It is not part of the Next.js frontend build/deploy.
 
-## Known issues (from report/full-review.md)
+## Known issues
 
 - The frontend is largely backed by hardcoded mock data (`src/lib/content.ts`) rather than the backend API; auth is not wired to the cookie-based backend. The app cannot authenticate, create posts, or persist user actions in production today.
 - Backend `/posts/me` route is reachable (defined before `/:slug` in `src/posts/router.js`).
