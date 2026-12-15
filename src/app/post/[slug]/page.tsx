@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -9,7 +8,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
 import { getPost, listPosts, type Post } from "@/lib/api";
-import { coverUrl, formatDate } from "@/lib/content";
+import { formatDate } from "@/lib/content";
+import { ArticleCover } from "@/components/article-cover";
 import {
   ArticleBody,
   ArticleRailOutline,
@@ -77,7 +77,7 @@ export default async function ArticlePage({
       height="fill"
       padding={0}
       content={
-        <LayoutContent padding={4}>
+        <LayoutContent padding={4} className="k-tab-safe">
           <VStack gap={0} className="min-w-0">
             <VStack paddingBlock={6} paddingInline={4}>
               <HStack gap={1.5} vAlign="center" wrap="wrap">
@@ -120,33 +120,31 @@ export default async function ArticlePage({
                     </Text>
                   ) : null}
                 </VStack>
-                <Text type="code" size="2xs" color="secondary">·</Text>
-                <Text type="code" size="2xs" color="secondary">
-                  {post.publishedAt ? formatDate(post.publishedAt) : "—"}
-                </Text>
-                <Text type="code" size="2xs" color="secondary">·</Text>
+                {post.publishedAt ? (
+                  <>
+                    <Text type="code" size="2xs" color="secondary">·</Text>
+                    <Text type="code" size="2xs" color="secondary">
+                      {formatDate(post.publishedAt)}
+                    </Text>
+                    <Text type="code" size="2xs" color="secondary">·</Text>
+                  </>
+                ) : null}
                 <Text type="code" size="2xs" color="secondary">
                   {post.readMinutes} min read
                 </Text>
               </HStack>
             </VStack>
 
-            {post.cover ? (
-              <VStack paddingBlock={2} paddingInline={4} className="min-w-0">
-                <StackItem
-                  className="relative aspect-video w-full overflow-hidden rounded-xl border border-border"
-                >
-                  <Image
-                    src={coverUrl(post.cover.seed, 1280, 720)}
-                    alt={post.cover.alt}
-                    fill
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 720px"
-                    className="object-cover"
-                  />
-                </StackItem>
-              </VStack>
-            ) : null}
+            <VStack paddingBlock={2} paddingInline={4} className="min-w-0">
+              <StackItem className="relative aspect-[16/7] w-full overflow-hidden rounded-xl border border-border">
+                <ArticleCover
+                  post={post}
+                  variant="hero"
+                  sizes="(max-width: 1024px) 100vw, 720px"
+                  isPriority
+                />
+              </StackItem>
+            </VStack>
 
             <VStack paddingBlock={4} paddingInline={4} className="min-w-0">
               <ArticleBody body={post.body} />
@@ -182,28 +180,36 @@ export default async function ArticlePage({
               </Text>
               <ArticleRailOutline body={post.body} label="Table of contents" />
             </VStack>
-            <Divider />
-            <VStack gap={3}>
-              <Heading level={3} className="text-sm tracking-tight">
-                Related reading
-              </Heading>
-              <VStack gap={3}>
-                {related.map((post: Post) => (
-                  <RelatedLink key={post.slug} post={post} />
-                ))}
-              </VStack>
-            </VStack>
-            <Divider />
-            <VStack gap={3}>
-              <Heading level={3} className="text-sm tracking-tight">
-                More from {author?.name ?? "Author"}
-              </Heading>
-              <VStack gap={3}>
-                {more.map((post: Post) => (
-                  <RelatedLink key={post.slug} post={post} />
-                ))}
-              </VStack>
-            </VStack>
+            {related.length > 0 ? (
+              <>
+                <Divider />
+                <VStack gap={3}>
+                  <Heading level={3} className="text-sm tracking-tight">
+                    Related reading
+                  </Heading>
+                  <VStack gap={3}>
+                    {related.map((post: Post) => (
+                      <RelatedLink key={post.slug} post={post} />
+                    ))}
+                  </VStack>
+                </VStack>
+              </>
+            ) : null}
+            {more.length > 0 ? (
+              <>
+                <Divider />
+                <VStack gap={3}>
+                  <Heading level={3} className="text-sm tracking-tight">
+                    More from {author?.name ?? "Author"}
+                  </Heading>
+                  <VStack gap={3}>
+                    {more.map((post: Post) => (
+                      <RelatedLink key={post.slug} post={post} />
+                    ))}
+                  </VStack>
+                </VStack>
+              </>
+            ) : null}
           </VStack>
         </LayoutPanel>
       }

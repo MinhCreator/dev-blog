@@ -212,7 +212,8 @@ export function ReactionsBar({ post }: { post: Post }) {
           }}
         />
         <Text type="code" size="2xs" color={isLiked ? "accent" : "secondary"} className="tabular-nums">
-          {formatCompactNumber(post.reactions + (isLiked ? 1 : 0))} likes
+          {formatCompactNumber(post.reactions + (isLiked ? 1 : 0))}{" "}
+          {post.reactions + (isLiked ? 1 : 0) === 1 ? "like" : "likes"}
         </Text>
       </HStack>
       <HStack gap={1.5} vAlign="center">
@@ -306,8 +307,10 @@ function CommentComposer({
       setSubmitted(value);
       setValue("");
       onCreated();
-    } catch (err: any) {
-      setError(err?.message ?? "Comment failed. Try again.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Comment failed. Try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -315,13 +318,19 @@ function CommentComposer({
 
   return (
     <VStack gap={2} className="min-w-0">
-      {error && <Text color="secondary" size="sm">{error}</Text>}
+      {error && (
+        <Text id="comment-error" color="secondary" size="sm">
+          {error}
+        </Text>
+      )}
       <TextArea
         label="Add to the discussion"
         placeholder="Share what you think, ask a question, or add context from your own work…"
         value={value}
         onChange={setValue}
         rows={4}
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={error ? "comment-error" : undefined}
       />
       <HStack justify="between" vAlign="center" wrap="wrap">
         <Text type="supporting" color="secondary">
@@ -434,7 +443,6 @@ export function CommentsSection({ post }: { post: Post }) {
   const [loading, setLoading] = useState(true);
 
   const fetchComments = () => {
-    setLoading(true);
     listComments(post.id!)
       .then(({ data }) => {
         setComments(data);
@@ -457,9 +465,11 @@ export function CommentsSection({ post }: { post: Post }) {
         <Heading level={2} className="text-lg tracking-tight">
           Discussion ({post.comments})
         </Heading>
-        <Text type="code" size="2xs" color="secondary">
-          Showing {comments.length} top comments
-        </Text>
+        {!loading && comments.length > 0 ? (
+          <Text type="code" size="2xs" color="secondary">
+            {comments.length} {comments.length === 1 ? "comment" : "comments"}
+          </Text>
+        ) : null}
       </HStack>
       {loading ? null : (
         <CommentComposer postId={post.id!} onCreated={fetchComments} />

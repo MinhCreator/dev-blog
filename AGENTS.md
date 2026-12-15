@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 A Next.js 16 App Router developer community platform ("Kernel") for technical articles, tutorials, open-source write-ups, and discussions. Built with React 19, TypeScript, Tailwind CSS 4, and the Astryx design system (v0.7.17). Package manager: bun 1.4.4. Source repo: github.com/MinhCreator/dev-blog (Vercel).
 
-The frontend consumes the separate **Kernel Blog API** backend (`/home/minhcreator/workdir/dev-blog/blog-backend`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. It calls `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api`) via a Zod-validated fetch client in `src/lib/api.ts`. Auth is JWT access/refresh (HttpOnly cookie on the backend; the frontend stores the access token in `localStorage` under `devblog_access_token` and sends it as `Authorization: Bearer`).
+The frontend consumes the separate **Kernel Blog API** backend (`/home/minhcreator/workdir/dev-blog/blog-backend`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. It calls `BACKEND_URL` (default `http://localhost:3000/api`) via a Zod-validated fetch client in `src/lib/api.ts`. Auth is JWT access/refresh (HttpOnly cookie on the backend; the frontend stores the access token in `localStorage` under `devblog_access_token` and sends it as `Authorization: Bearer`).
 
 ## Tech stack (frontend)
 
@@ -27,7 +27,7 @@ The frontend consumes the separate **Kernel Blog API** backend (`/home/minhcreat
 - Lint: ESLint 9 with `eslint-config-next` (core-web-vitals + typescript rules); ignores `.next`, `out`, `build`, `next-env.d.ts`, `themes/**`, `src/themes/**`
 - TypeScript 5, strict, path alias `@/*` → `./src/*`; `next-env.d.ts` and `*.tsbuildinfo` are gitignored/generated
 - Setup CSS (required once in app entry): `import "@astryxdesign/core/reset.css"; import "@astryxdesign/core/astryx.css";` — already imported via `src/app/globals.css`
-- `.env`: `NEXT_PUBLIC_API_URL=http://localhost:3001/api` (copy `.env.example` and adjust; example uses `http://localhost:3000/api`)
+- `.env`: `BACKEND_URL=http://localhost:3000/api` (copy `.env.example` and adjust; set `BACKEND_URL` to your backend URL in production)
 
 ## Project structure (frontend)
 
@@ -53,7 +53,7 @@ src/
                           auth-form
   components/ui/          shadcn-style components: badge, button, form, input, label,
                           navigation-menu, sheet, sidebar-nav-item
-  lib/                    api.ts (Zod schemas + fetch client), content.ts (mock/blog content),
+  lib/                    api.ts (Zod schemas + fetch client), content.ts (formatDate, coverUrl),
                           format.ts, searchParams.ts (useMatchedParams hook), utils.ts (cn helper)
   types/                  navType.ts (SearchEntry, Notifications)
   themes/                 kernel (default) and patchwork theme sources
@@ -65,9 +65,8 @@ next.config.ts            images.remotePatterns (picsum.photos, fastly.picsum.ph
 babel.config.js           StyleX babel plugin (untracked, not committed)
 tailwind.config.js        Tailwind config (untracked)
 components.json           shadcn config (untracked)
-eslint.config.mjs         ESLint flat config (nextVitals + nextTs + global ignores)
-.env / .env.example       Runtime config (NEXT_PUBLIC_API_URL)
-report/                   full-review.md — senior full-stack code review (2026-11-27)
+.eslint.config.mjs         ESLint flat config (nextVitals + nextTs + global ignores)
+.env / .env.example       Runtime config (BACKEND_URL)
 ```
 
 ## Conventions (Astryx v0.7.17)
@@ -83,7 +82,7 @@ report/                   full-review.md — senior full-stack code review (2026
 
 ## Frontend API client (`src/lib/api.ts`)
 
-Zod-validated fetch client. Base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:3000/api`). Access token stored in memory and `localStorage` (`devblog_access_token`), sent as `Authorization: Bearer`.
+Zod-validated fetch client. Base URL from `BACKEND_URL` (default `http://localhost:3000/api`). Access token stored in memory and `localStorage` (`devblog_access_token`), sent as `Authorization: Bearer`.
 
 Auth: `authLogin`, `authRegister`, `authMe`, `authRefresh`, `authLogout`
 Posts: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `togglePostReaction`
@@ -94,9 +93,9 @@ Discussions: `listDiscussions`, `getDiscussion`, `createDiscussion`, `createDisc
 
 Types exported: `Author`, `Post`, `Comment`.
 
-## Mock data (`src/lib/content.ts`)
+## Content utilities (`src/lib/content.ts`)
 
-`discussions`, `authors`, `peopleToFollow`, and other static data used by client pages (notably `/discussions` reads) until the frontend is fully wired to the backend API.
+All content comes from the Kernel Blog API via `@/lib/api`. `content.ts` holds only sync utilities: `formatDate` and `coverUrl`. No mock data remains.
 
 ## Commands (run with `bun`)
 
@@ -113,9 +112,9 @@ Types exported: `Author`, `Post`, `Comment`.
 
 `/blog-backend` was removed from the root `.gitignore`, so it is now untracked rather than ignored. It has its own `AGENTS.md`, `package.json`, `prisma/schema.prisma`, tests, `.agents/skills`, and ADRs in `blog-backend/docs/adr/` — see `blog-backend/AGENTS.md` for full backend conventions, commands, data model, and API reference. It is not part of the Next.js frontend build/deploy.
 
-## Known issues (from report/full-review.md)
+## Known issues
 
-- The frontend is largely backed by hardcoded mock data (`src/lib/content.ts`) rather than the backend API; auth is not wired to the cookie-based backend. The app cannot authenticate, create posts, or persist user actions in production today.
+- Auth talks to the cookie-based backend through the `/api/proxy/*` route, which requires `BACKEND_URL` set in the hosting environment (e.g. Vercel). Locally it defaults to `http://localhost:3000/api`.
 - Backend `/posts/me` route is reachable (defined before `/:slug` in `src/posts/router.js`).
 
 <!-- ASTRYX:START -->

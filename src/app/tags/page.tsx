@@ -8,6 +8,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { ArrowUpRight } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { listPosts, listTags, type Author } from "@/lib/api";
 import { formatCompactNumber } from "@/lib/format";
@@ -19,31 +20,36 @@ export const metadata: Metadata = {
 };
 
 function TagCard({ tag }: { tag: { slug: string; label: string; description?: string; postCount?: number } }) {
+  const count = tag.postCount ?? 0;
   return (
-    <VStack gap={2} className="min-w-0">
-      <HStack justify="between" vAlign="center" className="min-w-0">
-        <Link
-          
-          href={`/explore?tag=${tag.slug}`}
-          color="inherit"
-          hasUnderline={false}
+    <Link
+      
+      href={`/explore?tag=${tag.slug}`}
+      color="inherit"
+      hasUnderline={false}
+      className="group flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent/40 hover:bg-accent-muted/30"
+    >
+      <HStack justify="between" vAlign="center" gap={2} className="min-w-0">
+        <Text
+          size="sm"
+          weight="semibold"
           maxLines={1}
+          className="transition-colors group-hover:text-accent"
         >
-          <Text size="sm" weight="medium" className="k-pretty">
-            #{tag.slug}
-          </Text>
-        </Link>
-        <Text type="code" size="2xs" color="secondary" className="tabular-nums">
-          {tag.postCount ?? 0}
+          #{tag.slug}
         </Text>
+        <ArrowUpRight
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 text-secondary transition-colors group-hover:text-accent"
+        />
       </HStack>
       <Text type="supporting" color="secondary" maxLines={2} className="k-pretty">
-        {tag.description ?? ""}
+        {tag.description ??
+          (count === 0
+            ? "No articles yet — be the first to write one."
+            : `${count} ${count === 1 ? "article" : "articles"}`)}
       </Text>
-      <Text type="code" size="2xs" className="text-success tabular-numbers">
-        this week
-      </Text>
-    </VStack>
+    </Link>
   );
 }
 
@@ -69,9 +75,15 @@ function PersonCard({ author }: { author: Author }) {
           {author.role}
         </Text>
       </VStack>
-      <Text type="code" size="2xs" color="secondary" className="tabular-nums">
-        {formatCompactNumber(author.followers)}
-      </Text>
+      {author.followers > 0 ? (
+        <Text type="code" size="2xs" color="secondary" className="tabular-nums">
+          {formatCompactNumber(author.followers)} followers
+        </Text>
+      ) : (
+        <Text type="code" size="2xs" color="secondary" className="tabular-nums">
+          New member
+        </Text>
+      )}
     </HStack>
   );
 }
@@ -100,7 +112,11 @@ export default async function TagsPage() {
   }
 
   const tags = tagsResponse.data ?? [];
-  const trending = tags.slice(0, 4);
+  const sortedTags = [...tags].sort(
+    (a, b) => (b.postCount ?? 0) - (a.postCount ?? 0),
+  );
+  const trending = sortedTags.slice(0, 4);
+  const remainingTags = sortedTags.slice(4);
 
   // Fetch posts to derive author profiles for "People to follow"
   const postsResponse = await listPosts({ page: 1, limit: 50 }).catch(() => null);
@@ -115,10 +131,10 @@ export default async function TagsPage() {
 
   return (
     <VStack gap={0} className="k-tab-safe min-w-0">
-      <VStack paddingBlock={6} paddingInline={4}>
+      <VStack paddingBlock={6} paddingInline={4} gap={5}>
         <PageHeading
           title="Tags"
-          description="Every topic on Kernel, with its volume and this week’s movement. Follow a tag to tune your feed."
+          description="Every topic on Kernel, with its article count. Browse a topic to find the articles you care about."
           eyebrow="Discover"
         />
         {tags.length === 0 ? (
@@ -131,25 +147,33 @@ export default async function TagsPage() {
           />
         ) : (
           <>
-            <Divider className="my-6" />
-            <Heading level={2} className="text-lg tracking-tight">
-              Trending this week
-            </Heading>
-            <Grid columns={{ minWidth: 200, max: 4 }} gap={3} className="min-w-0">
-              {trending.map((tag) => (
-                <TagCard key={tag.slug} tag={tag} />
-              ))}
-            </Grid>
+            <Divider />
+            <VStack gap={3} className="min-w-0">
+              <Heading level={2} className="text-lg tracking-tight">
+                Most active topics
+              </Heading>
+              <Grid columns={{ minWidth: 200, max: 4 }} gap={3} className="min-w-0">
+                {trending.map((tag) => (
+                  <TagCard key={tag.slug} tag={tag} />
+                ))}
+              </Grid>
+            </VStack>
 
-            <Divider className="my-8" />
-            <Heading level={2} className="text-lg tracking-tight">
-              All tags
-            </Heading>
-            <Grid columns={{ minWidth: 200, max: 4 }} gap={3} className="min-w-0">
-              {tags.map((tag) => (
-                <TagCard key={tag.slug} tag={tag} />
-              ))}
-            </Grid>
+            {remainingTags.length > 0 ? (
+              <>
+                <Divider />
+                <VStack gap={3} className="min-w-0">
+                  <Heading level={2} className="text-lg tracking-tight">
+                    All tags
+                  </Heading>
+                  <Grid columns={{ minWidth: 200, max: 4 }} gap={3} className="min-w-0">
+                    {remainingTags.map((tag) => (
+                      <TagCard key={tag.slug} tag={tag} />
+                    ))}
+                  </Grid>
+                </VStack>
+              </>
+            ) : null}
           </>
         )}
       </VStack>
@@ -171,11 +195,11 @@ export default async function TagsPage() {
             Developers worth reading, from systems to design.
           </Text>
           <Divider className="my-5" />
-          <VStack gap={4}>
+          <Grid columns={{ minWidth: 260, max: 2 }} gap={4}>
             {peopleToFollow.map((author) => (
               <PersonCard key={author.id} author={author} />
             ))}
-          </VStack>
+          </Grid>
         </VStack>
       ) : null}
     </VStack>

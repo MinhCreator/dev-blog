@@ -1,7 +1,5 @@
 "use client";
 
-import NextLink from "next/link";
-import Image from "next/image";
 import { useState } from "react";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Avatar } from "@astryxdesign/core/Avatar";
@@ -11,27 +9,24 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import {
-  Bookmark,
-  Heart,
-  MessageCircle,
-} from "lucide-react";
+import { Bookmark, Heart, MessageCircle } from "lucide-react";
 import type { Post } from "@/lib/api";
-import { coverUrl, formatDate } from "@/lib/content";
+import { formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 import { togglePostReaction } from "@/lib/api";
+import { ArticleCover } from "@/components/article-cover";
 
 type PostCardProps = {
   post: Post;
-  hasCover?: boolean;
 };
 
-export function PostCard({ post, hasCover = true }: PostCardProps) {
+export function PostCard({ post }: PostCardProps) {
   const author = post.author;
   const postId = post.id;
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [liking, setLiking] = useState(false);
+  const published = post.publishedAt ? formatDate(post.publishedAt) : null;
 
   return (
     <article className="group border-b border-border py-5 transition-colors first:pt-0 last:border-b-0">
@@ -55,12 +50,16 @@ export function PostCard({ post, hasCover = true }: PostCardProps) {
             <Text type="code" size="2xs" color="secondary">
               ·
             </Text>
-            <Text type="code" size="2xs" color="secondary">
-              {post.publishedAt ? formatDate(post.publishedAt) : "—"}
-            </Text>
-            <Text type="code" size="2xs" color="secondary">
-              ·
-            </Text>
+            {published ? (
+              <>
+                <Text type="code" size="2xs" color="secondary">
+                  {published}
+                </Text>
+                <Text type="code" size="2xs" color="secondary">
+                  ·
+                </Text>
+              </>
+            ) : null}
             <Text type="code" size="2xs" color="secondary">
               {post.readMinutes} min read
             </Text>
@@ -165,22 +164,16 @@ export function PostCard({ post, hasCover = true }: PostCardProps) {
           </HStack>
         </VStack>
 
-        {hasCover && post.cover ? (
-          <Link
-            
-            href={`/post/${post.slug}`}
-            className="relative hidden shrink-0 overflow-hidden rounded-lg border border-border sm:block"
-            hasUnderline={false}
-          >
-            <Image
-              src={coverUrl(post.cover.seed, 280, 280)}
-              alt={post.cover.alt}
-              width={112}
-              height={112}
-              className="h-28 w-28 object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-          </Link>
-        ) : null}
+        <Link
+          
+          href={`/post/${post.slug}`}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="relative hidden h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-border sm:block"
+          hasUnderline={false}
+        >
+          <ArticleCover post={post} variant="thumb" />
+        </Link>
       </HStack>
     </article>
   );

@@ -6,12 +6,12 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 const sidebarNavItemVariants = cva(
-  "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground",
+  "k-nav-item flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
   {
     variants: {
       isActive: {
-        true: "bg-accent text-accent-foreground",
-        false: "",
+        true: "bg-accent-muted font-semibold text-accent",
+        false: "text-primary hover:bg-tint-hover",
       },
     },
     defaultVariants: {
@@ -33,6 +33,7 @@ const SidebarNavItem = React.forwardRef<HTMLAnchorElement, SidebarNavItemProps>(
       <Link
         href={href}
         ref={ref}
+        aria-current={isActive ? "page" : undefined}
         className={cn(sidebarNavItemVariants({ isActive }), className)}
         {...props}
       >

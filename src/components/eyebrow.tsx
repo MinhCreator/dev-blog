@@ -16,16 +16,15 @@ export function Eyebrow({
     <HStack gap={2} vAlign="center" className={className}>
       {hasMarker ? (
         <svg
-          width="9"
-          height="9"
-          viewBox="0 0 9 9"
+          width="2"
+          height="12"
+          viewBox="0 0 2 12"
           fill="none"
           aria-hidden="true"
           focusable="false"
           className="shrink-0"
         >
-          <rect width="9" height="9" rx="1.5" fill="var(--color-accent)" />
-          <path d="M2.5 0v9M0 4.5h9" stroke="var(--color-background-body)" />
+          <rect width="2" height="12" rx="1" fill="var(--color-accent)" />
         </svg>
       ) : null}
       <Text
