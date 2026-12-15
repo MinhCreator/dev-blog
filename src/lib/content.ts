@@ -1,6 +1,4 @@
-/* Content utilities and API-backed data helpers. */
-// Mock data has been removed — all content now comes from the Kernel Blog API.
-// Utility functions remain sync; data-fetching functions are async.
+/* Content utilities. All content comes from the Kernel Blog API. Sync helpers only. */
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -20,12 +18,3 @@ export function coverUrl(seed: string, width: number, height: number): string {
   return `https://picsum.photos/seed/${seed}/${width}/${height}`;
 }
 
-// ---------------------------------------------------------------------------
-// Static community notes (unchanged — not user data)
-// ---------------------------------------------------------------------------
-
-export const communityNotes = [
-  "Field notes, not hot takes",
-  "No growth team, no engagement tricks",
-  "Open to everyone, funded by readers",
-];

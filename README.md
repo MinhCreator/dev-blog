@@ -120,9 +120,9 @@ Types exported: `Author`, `Post`, `Comment`.
 
 ---
 
-## Mock Data (`src/lib/content.ts`)
+## Content utilities (`src/lib/content.ts`)
 
-`communityNotes` and utility functions (`formatDate`, `coverUrl`) — all user-facing content now comes from the Kernel Blog API.
+All user-facing content comes from the Kernel Blog API via `@/lib/api`. `content.ts` holds only sync utilities: `formatDate` and `coverUrl`. No mock data remains.
 
 ---
 
@@ -177,8 +177,7 @@ It has its own `AGENTS.md`, `package.json`, `prisma/schema.prisma`, tests, and A
 
 ## Known Issues
 
-- The frontend is largely backed by the Kernel Blog API; however, some pages (e.g., `/discussions`) still read from static mock data in `src/lib/content.ts` until fully wired to the backend.
-- Auth is not fully wired to the cookie-based backend — the app cannot authenticate, create posts, or persist user actions in production today.
+- Auth talks to the cookie-based backend through the `/api/proxy/*` route, which requires `BACKEND_URL` set in the hosting environment (e.g. Vercel). Locally it defaults to `http://localhost:3000/api`.
 - Backend `/posts/me` route is reachable (defined before `/:slug` in `blog-backend/src/posts/router.js`).
 
 ---

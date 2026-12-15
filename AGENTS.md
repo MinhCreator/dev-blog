@@ -53,7 +53,7 @@ src/
                           auth-form
   components/ui/          shadcn-style components: badge, button, form, input, label,
                           navigation-menu, sheet, sidebar-nav-item
-  lib/                    api.ts (Zod schemas + fetch client), content.ts (mock/blog content),
+  lib/                    api.ts (Zod schemas + fetch client), content.ts (formatDate, coverUrl),
                           format.ts, searchParams.ts (useMatchedParams hook), utils.ts (cn helper)
   types/                  navType.ts (SearchEntry, Notifications)
   themes/                 kernel (default) and patchwork theme sources
@@ -93,9 +93,9 @@ Discussions: `listDiscussions`, `getDiscussion`, `createDiscussion`, `createDisc
 
 Types exported: `Author`, `Post`, `Comment`.
 
-## Mock data (`src/lib/content.ts`)
+## Content utilities (`src/lib/content.ts`)
 
-`discussions`, `authors`, `peopleToFollow`, and other static data used by client pages (notably `/discussions` reads) until the frontend is fully wired to the backend API.
+All content comes from the Kernel Blog API via `@/lib/api`. `content.ts` holds only sync utilities: `formatDate` and `coverUrl`. No mock data remains.
 
 ## Commands (run with `bun`)
 
@@ -114,7 +114,7 @@ Types exported: `Author`, `Post`, `Comment`.
 
 ## Known issues
 
-- The frontend is largely backed by hardcoded mock data (`src/lib/content.ts`) rather than the backend API; auth is not wired to the cookie-based backend. The app cannot authenticate, create posts, or persist user actions in production today.
+- Auth talks to the cookie-based backend through the `/api/proxy/*` route, which requires `BACKEND_URL` set in the hosting environment (e.g. Vercel). Locally it defaults to `http://localhost:3000/api`.
 - Backend `/posts/me` route is reachable (defined before `/:slug` in `src/posts/router.js`).
 
 <!-- ASTRYX:START -->

@@ -29,7 +29,7 @@ import {
 import { PostCard } from "@/components/post-card";
 import { ArticleCover } from "@/components/article-cover";
 import { Eyebrow } from "@/components/eyebrow";
-import { formatDate, communityNotes } from "@/lib/content";
+import { formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 import type { Post } from "@/lib/api";
 
@@ -104,19 +104,6 @@ export default function HomeView({
             wrap="wrap"
             className="min-w-0 border-t border-border pt-4"
           >
-            <HStack gap={4} vAlign="center" wrap="wrap">
-              {communityNotes.map((note) => (
-                <Text
-                  key={note}
-                  type="code"
-                  size="2xs"
-                  color="secondary"
-                  className="uppercase tracking-widest"
-                >
-                  {note}
-                </Text>
-              ))}
-            </HStack>
             <HStack gap={2} vAlign="center" wrap="wrap">
               <Button
                 label="Write an article"
