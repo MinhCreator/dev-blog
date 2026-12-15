@@ -40,6 +40,7 @@ import {
   Search,
   X,
   Settings,
+  Shield,
   Sun,
   Tag,
   User,
@@ -64,11 +65,13 @@ import { SidebarNavItem } from "@/components/ui/sidebar-nav-item";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { Layout } from "@astryxdesign/core/Layout";
 
+const POLL_INTERVAL_MS = 60_000;
+
 export function SiteShell({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notifications[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const POLL_INTERVAL_MS = 60_000;
   const showToast = useToast();
+  const { isSignedIn, user, logout } = useSession();
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -93,17 +96,17 @@ export function SiteShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!isSignedIn) return;
     void (async () => {
       await loadNotifications();
     })();
     const interval = setInterval(loadNotifications, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [loadNotifications]);
+  }, [isSignedIn, loadNotifications]);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
   const { resolvedMode, toggleMode } = useColorMode();
-  const { isSignedIn, user, logout } = useSession();
   const { followed } = useFollow();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -199,26 +202,41 @@ export function SiteShell({ children }: { children: ReactNode }) {
         {!isCollapsed && "All tags"}
       </SidebarNavItem>
     </SideNavSection>
+    {user?.role === "ADMIN" ? (
+      <SideNavSection title="Administration">
+        <SidebarNavItem href="/admin" isActive={isRouteSelected("/admin")}>
+          <Icon icon={Shield} size="sm" className="shrink-0" />
+          {!isCollapsed && "Dashboard"}
+        </SidebarNavItem>
+      </SideNavSection>
+    ) : null}
     </>
   );
 
   const markAllRead = async () => {
     await markAllNotificationsRead().catch(() => {});
-    setNotifications(notifications.map((n) => ({ ...n, isUnread: false })));
+    setNotifications((prev) =>
+      prev.map((n) => ({ ...n, isUnread: false })),
+    );
     setUnreadCount(0);
     showToast({ body: "All notifications marked as read" });
   };
 
   const deleteItem = async (id: string) => {
     const target = notifications.find((n) => n.id === id);
-    await deleteNotification(id).catch(() => {});
+    try {
+      await deleteNotification(id);
+    } catch {
+      showToast({ type: "error", body: "Could not delete notification" });
+      return;
+    }
     setNotifications((prev) => prev.filter((n) => n.id !== id));
     if (target?.isUnread) setUnreadCount((prev) => Math.max(0, prev - 1));
     showToast({ body: "Notification deleted" });
   };
 
   const notificationsPanel = (
-    <VStack gap={0} className="w-80">
+    <VStack gap={0} className="w-80 max-w-[85vw]">
       <HStack
         justify="between"
         vAlign="center"
@@ -252,44 +270,50 @@ export function SiteShell({ children }: { children: ReactNode }) {
       ) : (
         <VStack gap={0}>
           {notifications.map((notification) => (
-            <Link
-              key={notification.id}
-              href={notification.href}
-              className="flex gap-2.5 px-3 py-2.5 transition-colors hover:bg-tint-hover"
-              onClick={() => {
-                if (notification.isUnread) {
-                  markNotificationRead(notification.id).catch(() => {});
-                }
-              }}
-            >
-              <VStack gap={0.5} className="min-w-0 flex-1 text-start">
-                <Text size="sm" className="k-pretty" maxLines={2}>
-                  <span className="font-medium">{notification.actor}</span>{" "}
-                  <span className="text-secondary">{notification.action}</span>{" "}
-                  {notification.target ? (
-                    <span className="font-medium">{notification.target}</span>
-                  ) : null}
-                </Text>
-                <HStack gap={1.5} vAlign="center">
-                  {notification.isUnread ? (
-                    <StatusDot variant="accent" label="Unread" />
-                  ) : null}
-                  <Text type="code" size="2xs" color="secondary">
-                    {notification.time} ago
-                  </Text>
-                </HStack>
-              </VStack>
-              <IconButton
-                label="Delete"
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon={X} size="sm" />}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteItem(notification.id);
+            <HStack key={notification.id} gap={0} vAlign="center" className="min-w-0">
+              <Link
+                href={notification.href}
+                className="flex min-w-0 flex-1 gap-2.5 px-3 py-2.5 transition-colors hover:bg-tint-hover"
+                onClick={() => {
+                  if (notification.isUnread) {
+                    markNotificationRead(notification.id).catch(() => {});
+                    setNotifications((prev) =>
+                      prev.map((n) =>
+                        n.id === notification.id ? { ...n, isUnread: false } : n,
+                      ),
+                    );
+                    setUnreadCount((prev) => Math.max(0, prev - 1));
+                  }
                 }}
-              />
-            </Link>
+              >
+                <VStack gap={0.5} className="min-w-0 flex-1 text-start">
+                  <Text size="sm" className="k-pretty" maxLines={2}>
+                    <span className="font-medium">{notification.actor}</span>{" "}
+                    <span className="text-secondary">{notification.action}</span>{" "}
+                    {notification.target ? (
+                      <span className="font-medium">{notification.target}</span>
+                    ) : null}
+                  </Text>
+                  <HStack gap={1.5} vAlign="center">
+                    {notification.isUnread ? (
+                      <StatusDot variant="accent" label="Unread" />
+                    ) : null}
+                    <Text type="code" size="2xs" color="secondary">
+                      {notification.time}
+                    </Text>
+                  </HStack>
+                </VStack>
+              </Link>
+              <StackItem className="shrink-0 pe-2">
+                <IconButton
+                  label="Delete notification"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={X} size="sm" />}
+                  onClick={() => void deleteItem(notification.id)}
+                />
+              </StackItem>
+            </HStack>
           ))}
         </VStack>
       )}
@@ -311,7 +335,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
               />
             }
             startContent={
-              <>
+              <HStack
+                gap={0}
+                vAlign="center"
+                className="hidden min-w-0 md:flex"
+              >
                 <TopNavItem
                   label="Home"
                   href="/"
@@ -322,7 +350,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   href="/explore"
                   isSelected={isRouteSelected("/explore")}
                 />
-              </>
+              </HStack>
             }
             endContent={
               <>
@@ -335,15 +363,6 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   className="hidden w-56 justify-start text-secondary lg:inline-flex"
                   endContent={<Kbd keys="⌘K" />}
                 />
-                <IconButton
-                  label="Search"
-                  tooltip="Search (⌘K)"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={Search} size="sm" />}
-                  onClick={() => setIsPaletteOpen(true)}
-                  className="lg:hidden"
-                />
                 <Popover
                   label="Notifications"
                   placement="below"
@@ -351,17 +370,25 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   padding={0}
                   content={notificationsPanel}
                 >
-                <IconButton
-                  label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
-                  tooltip={
-                    unreadCount > 0
-                      ? `${unreadCount} new notifications`
-                      : "Notifications"
-                  }
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={Bell} size="sm" />}
-                />
+                  <StackItem className="relative">
+                    <IconButton
+                      label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+                      tooltip={
+                        unreadCount > 0
+                          ? `${unreadCount} new notifications`
+                          : "Notifications"
+                      }
+                      variant="ghost"
+                      size="sm"
+                      icon={<Icon icon={Bell} size="sm" />}
+                    />
+                    {unreadCount > 0 ? (
+                      <StackItem
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent"
+                      />
+                    ) : null}
+                  </StackItem>
                 </Popover>
                 <IconButton
                   label={
@@ -400,7 +427,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         renderTrigger={(triggerProps) => (
                           <Avatar
                             src={user?.avatarUrl ?? undefined}
-                            // name={user?.name ?? undefined}
+                            name={user?.name ?? undefined}
                             size="sm"
                             tooltip="Account menu"
                             {...triggerProps}
@@ -438,6 +465,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
                           href="/?tab=history"
                         />
                         <DropdownMenuDivider />
+                        {user?.role === "ADMIN" ? (
+                          <DropdownMenuItem
+                            label="Administration"
+                            icon={<Icon icon={Shield} size="sm" />}
+                            href="/admin"
+                          />
+                        ) : null}
                         <DropdownMenuItem
                           label="Settings"
                           icon={<Icon icon={Settings} size="sm" />}
@@ -446,7 +480,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
                         <DropdownMenuItem
                           label="Sign out"
                           icon={<Icon icon={LogOut} size="sm" />}
-                          onClick={logout}
+                          onClick={() => {
+                            setNotifications([]);
+                            setUnreadCount(0);
+                            logout();
+                          }}
                         />
                       </DropdownMenu>
                     </StackItem>

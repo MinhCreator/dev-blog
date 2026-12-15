@@ -14,16 +14,12 @@ import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Markdown } from "@astryxdesign/core/Markdown";
-import {
-  Popover,
-} from "@astryxdesign/core/Popover";
-import { RadioList } from "@astryxdesign/core/RadioList";
-import { RadioListItem } from "@astryxdesign/core/RadioList";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { useToast } from "@astryxdesign/core/Toast";
 import {
   ArrowLeft,
   Check,
@@ -95,8 +91,8 @@ export default function WriteClient() {
   const [submitting, setSubmitting] = useState(false);
   const [publishStatus, setPublishStatus] = useState<"idle" | "saved" | "published">("idle");
   const [publishError, setPublishError] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<string>("public");
   const [isPublished, setIsPublished] = useState(false);
+  const showToast = useToast();
   const [tags, setTags] = useState<Array<{ slug: string; label: string }>>([]);
   const [tagsLoading, setTagsLoading] = useState(true);
   const router = useRouter();
@@ -159,24 +155,6 @@ export default function WriteClient() {
     });
   }, []);
 
-  const handleCover = useCallback((file: File | File[] | null) => {
-    const picked = Array.isArray(file) ? (file[0] ?? null) : file;
-    setCover(picked);
-    if (coverUrl) {
-      URL.revokeObjectURL(coverUrl);
-      setCoverUrl(null);
-    }
-    if (picked) {
-      setCoverUrl(URL.createObjectURL(picked));
-    } else {
-      setCoverStoragePath(null);
-    }
-    setUploadError(null);
-    if (picked) {
-      void uploadCover(picked);
-    }
-  }, [coverUrl]);
-
   async function uploadCover(file: File) {
     setUploading(true);
     setUploadProgress(0);
@@ -212,21 +190,39 @@ export default function WriteClient() {
         coverXhrRef.current = null;
         reject(new Error("Upload to storage failed: network error"));
       };
+      xhr.onabort = () => {
+        coverXhrRef.current = null;
+        reject(new DOMException("Aborted", "AbortError"));
+      };
       xhr.send(file);
       await promise;
 
       await confirmImage(uploadId);
-      setUploadProgress(95);
+      setUploadProgress(100);
+      showToast({ body: "Cover image uploaded" });
     } catch (err) {
       coverXhrRef.current = null;
+      setCoverStoragePath(null);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setUploadProgress(0);
+        return;
+      }
       const message = err instanceof Error ? err.message : String(err);
       setUploadError(message || "Failed to upload cover image.");
-      setUploading(false);
       setUploadProgress(0);
-      throw err;
     } finally {
       setUploading(false);
     }
+  }
+
+  function handleCover(file: File | File[] | null) {
+    const picked = Array.isArray(file) ? (file[0] ?? null) : file;
+    setCover(picked);
+    if (coverUrl) URL.revokeObjectURL(coverUrl);
+    setCoverUrl(picked ? URL.createObjectURL(picked) : null);
+    setCoverStoragePath(null);
+    setUploadError(null);
+    if (picked) void uploadCover(picked);
   }
 
   function abortCoverUpload() {
@@ -234,6 +230,7 @@ export default function WriteClient() {
       coverXhrRef.current.abort();
       coverXhrRef.current = null;
     }
+    setCoverStoragePath(null);
     setUploading(false);
     setUploadProgress(0);
     setUploadError(null);
@@ -354,16 +351,22 @@ export default function WriteClient() {
                     isDisabled={uploading}
                   />
                   {uploadError && (
-                    <Text type="code" size="2xs" color="secondary">
+                    <Text type="code" size="2xs" className="text-error" role="alert">
                       Cover upload failed: {uploadError}
                     </Text>
                   )}
                   {uploading && (
-                    <VStack gap={1} className="min-w-0">
+                    <VStack gap={2} className="min-w-0">
                       <ProgressBar
                         value={uploadProgress}
                         label="Uploading cover…"
                         hasValueLabel
+                      />
+                      <Button
+                        label="Cancel upload"
+                        variant="ghost"
+                        size="sm"
+                        onClick={abortCoverUpload}
                       />
                     </VStack>
                   )}
@@ -485,7 +488,7 @@ export default function WriteClient() {
         gap={2}
         paddingInline={4}
         paddingBlock={3}
-        className="sticky border-b border-border bg-body rounded-xl"
+        className="sticky top-0 z-20 order-first rounded-xl border-b border-border bg-body"
       >
         <HStack gap={2} vAlign="center" className="min-w-0">
           <Button
@@ -517,7 +520,7 @@ export default function WriteClient() {
               </Text>
             )}
             {publishError && (
-              <Text type="code" size="2xs" color="secondary">
+              <Text type="code" size="2xs" className="text-error" role="alert">
                 {publishError}
               </Text>
             )}
@@ -544,53 +547,6 @@ export default function WriteClient() {
               icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.8} />}
             />
           </SegmentedControl>
-          <Popover
-            label="Publishing settings"
-            placement="below"
-            alignment="end"
-            content={
-              <VStack
-                gap={3}
-                paddingInline={4}
-                paddingBlock={4}
-                className="w-72"
-              >
-                <Text weight="semibold" size="sm">
-                  Publishing settings
-                </Text>
-                <RadioList
-                  label="Visibility"
-                  value={visibility}
-                  onChange={setVisibility}
-                >
-                  <RadioListItem
-                    value="public"
-                    label="Public"
-                    description="Listed on your profile, tags, and the feed."
-                  />
-                  <RadioListItem
-                    value="unlisted"
-                    label="Unlisted"
-                    description="Only people with the link can read it."
-                  />
-                </RadioList>
-                <Divider />
-                <HStack gap={2} vAlign="center">
-                  <Icon icon={Clock} size="xsm" className="text-secondary" />
-                  <Text type="supporting" color="secondary">
-                    Publishing now. Scheduled posts come to your profile first.
-                  </Text>
-                </HStack>
-              </VStack>
-            }
-          >
-            <Button
-              label="Settings"
-              icon={<Icon icon={Clock} size="sm" />}
-              variant="secondary"
-              size="sm"
-            />
-          </Popover>
           <Button
             label={isPublished ? "Published" : "Publish"}
             icon={<Icon icon={isPublished ? Check : Send} size="sm" />}

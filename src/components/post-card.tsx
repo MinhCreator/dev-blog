@@ -15,6 +15,7 @@ import { formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 import { togglePostReaction } from "@/lib/api";
 import { ArticleCover } from "@/components/article-cover";
+import { useSession } from "@/components/session";
 
 type PostCardProps = {
   post: Post;
@@ -23,9 +24,10 @@ type PostCardProps = {
 export function PostCard({ post }: PostCardProps) {
   const author = post.author;
   const postId = post.id;
+  const { toggleBookmark, isBookmarked } = useSession();
   const [isLiked, setIsLiked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
   const [liking, setLiking] = useState(false);
+  const isSaved = isBookmarked(post.id ?? post.slug);
   const published = post.publishedAt ? formatDate(post.publishedAt) : null;
 
   return (
@@ -34,7 +36,12 @@ export function PostCard({ post }: PostCardProps) {
         <VStack gap={2} className="min-w-0 flex-1">
           <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
             <HStack gap={1.5} vAlign="center" className="min-w-0">
-              <Avatar name={author?.name ?? "Author"} size="xsm" tooltip={false} />
+              <Avatar
+                name={author?.name ?? "Author"}
+                src={author?.avatarUrl ?? undefined}
+                size="xsm"
+                tooltip={false}
+              />
               <Link
                 
                 href={`/profile/${author?.handle}`}
@@ -159,7 +166,7 @@ export function PostCard({ post }: PostCardProps) {
                   className={isSaved ? "fill-accent text-accent" : "text-secondary"}
                 />
               }
-              onClick={() => setIsSaved(!isSaved)}
+              onClick={() => toggleBookmark(post)}
             />
           </HStack>
         </VStack>

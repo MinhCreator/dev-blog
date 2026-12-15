@@ -90,7 +90,7 @@ function TabLink({
       onClick={onClick}
       aria-label={label}
       aria-current={isCurrent ? "page" : undefined}
-      className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-secondary transition-colors hover:text-primary aria-[current=page]:text-accent"
+      className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current=page]:text-accent"
     >
       {icon}
       <Text size="2xs" maxLines={1}>
@@ -106,7 +106,7 @@ function TabButton({ label, icon, onClick }: TabProps) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-0.5 py-2 text-secondary transition-colors hover:text-primary"
+      className="flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 py-2 text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     >
       {icon}
       <Text size="2xs" maxLines={1}>

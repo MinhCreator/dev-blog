@@ -57,7 +57,12 @@ function PersonCard({ author }: { author: Author }) {
   return (
     <HStack gap={2} vAlign="center" className="min-w-0">
       <Link  href={`/profile/${author.handle ?? author.id}`} hasUnderline={false}>
-        <Avatar name={author.name ?? "Author"} size="md" tooltip={false} />
+        <Avatar
+          name={author.name ?? "Author"}
+          src={author.avatarUrl ?? undefined}
+          size="md"
+          tooltip={false}
+        />
       </Link>
       <VStack gap={0} className="min-w-0 flex-1">
         <Link

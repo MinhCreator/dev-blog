@@ -130,52 +130,61 @@ export default function DiscussionsPage() {
               }
             />
             {createOpen && (
-              <VStack gap={2} className="min-w-0 max-w-lg">
+              <VStack
+                gap={3}
+                paddingInline={4}
+                paddingBlock={4}
+                className="min-w-0 max-w-lg rounded-xl border border-border bg-surface"
+              >
+                <Text weight="semibold" size="sm">
+                  Start a discussion
+                </Text>
                 {error && (
-                  <Text color="secondary" size="sm">
+                  <Text className="text-error" size="sm" role="alert">
                     {error}
                   </Text>
                 )}
                 <form onSubmit={handleCreate}>
-                  <TextInput
-                    label="Title"
-                    placeholder="What do you want to discuss?"
-                    value={title}
-                    onChange={(v) => setTitle(v)}
-                    size="sm"
-                    isRequired
-                  />
-                  <Text type="supporting" color="secondary" size="sm">
-                    Tags (comma-separated, e.g. typescript, react)
-                  </Text>
-                  <TextInput
-                    label="Tags"
-                    value={tagSlugs.join(", ")}
-                    onChange={(v) =>
-                      setTagSlugs(
-                        v
-                          .split(",")
-                          .map((t) => t.trim())
-                          .filter(Boolean),
-                      )
-                    }
-                    size="sm"
-                  />
-                  <HStack gap={2} vAlign="center" className="mt-2">
-                    <Button
-                      label="Create discussion"
-                      variant="primary"
+                  <VStack gap={3} className="min-w-0">
+                    <TextInput
+                      label="Title"
+                      placeholder="What do you want to discuss?"
+                      value={title}
+                      onChange={(v) => setTitle(v)}
                       size="sm"
-                      type="submit"
-                      isDisabled={creating || !title.trim()}
+                      isRequired
                     />
-                    <Button
-                      label="Cancel"
-                      variant="ghost"
+                    <TextInput
+                      label="Tags"
+                      description="Comma-separated, e.g. typescript, react"
+                      value={tagSlugs.join(", ")}
+                      onChange={(v) =>
+                        setTagSlugs(
+                          v
+                            .split(",")
+                            .map((t) => t.trim())
+                            .filter(Boolean),
+                        )
+                      }
                       size="sm"
-                      onClick={() => setCreateOpen(false)}
                     />
-                  </HStack>
+                    <HStack gap={2} vAlign="center">
+                      <Button
+                        label="Create discussion"
+                        variant="primary"
+                        size="sm"
+                        type="submit"
+                        isDisabled={creating || !title.trim()}
+                        isLoading={creating}
+                      />
+                      <Button
+                        label="Cancel"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setCreateOpen(false)}
+                      />
+                    </HStack>
+                  </VStack>
                 </form>
               </VStack>
             )}

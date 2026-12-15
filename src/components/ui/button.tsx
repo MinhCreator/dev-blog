@@ -11,14 +11,15 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[var(--color-accent)] text-white shadow hover:bg-[var(--color-accent)]/90",
+          "bg-[var(--color-accent)] text-[var(--color-on-accent)] shadow hover:bg-[var(--color-accent)]/90",
         destructive:
-          "bg-[var(--color-error)] text-white shadow-sm hover:bg-[var(--color-error)]/90",
+          "bg-[var(--color-error)] text-[var(--color-on-error)] shadow-sm hover:bg-[var(--color-error)]/90",
         outline:
           "border border-[var(--color-border)] bg-[var(--color-background-card)] shadow-sm hover:bg-[var(--color-background-muted)] hover:text-[var(--color-text-primary)]",
         secondary:
           "bg-[var(--color-background-muted)] text-[var(--color-text-primary)] shadow-sm hover:bg-[var(--color-background-muted)]/80",
-        ghost: "hover:bg-[var(--color-background-muted)] hover:text-[var(--color-text-primary)]",
+        ghost:
+          "hover:bg-[var(--color-background-muted)] hover:text-[var(--color-text-primary)]",
         link: "text-[var(--color-accent)] underline-offset-4 hover:underline",
       },
       size: {

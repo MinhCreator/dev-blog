@@ -6,6 +6,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
@@ -17,6 +18,7 @@ import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { useToast } from "@astryxdesign/core/Toast";
 import {
   Bookmark,
   Calendar,
@@ -102,6 +104,7 @@ export default function ProfileClient({ author }: { author: Author }) {
   const [uploading, setUploading] = useState<"avatar" | "cover" | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const showToast = useToast();
   const coverFileInputRef = useRef<HTMLInputElement>(null);
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
@@ -251,10 +254,13 @@ export default function ProfileClient({ author }: { author: Author }) {
       // console.log("[DEBUG] 5. updateMe done:", updated);
       setProfile((prev) => ({ ...prev, [field]: updated[field] }));
       setUploadProgress(100);
+      showToast({ body: `${kind === "avatar" ? "Avatar" : "Cover photo"} updated` });
     } catch (err) {
       // console.error("[DEBUG] ERROR:", err);
       const message = err instanceof Error ? err.message : String(err);
-      setUploadError(message || `Failed to update ${kind}.`);
+      setUploadError(
+        `${kind === "avatar" ? "Avatar" : "Cover"}: ${message || `Failed to update ${kind}.`}`,
+      );
     } finally {
       xhrRef.current = null;
       setUploading(null);
@@ -418,8 +424,7 @@ export default function ProfileClient({ author }: { author: Author }) {
         />
       </StackItem>
       {uploadError && (
-        <Text type="code" size="2xs" color="secondary" className="mt-1">
-          {uploading === "avatar" ? "Avatar: " : "Cover: "}
+        <Text type="code" size="2xs" className="text-error mt-1" role="alert">
           {uploadError}
         </Text>
       )}
@@ -573,16 +578,14 @@ export default function ProfileClient({ author }: { author: Author }) {
           </VStack>
 
           {/* Stats */}
-          <HStack gap={0} vAlign="stretch" wrap="wrap" className="min-w-0">
-            {stats.map((stat, index) => (
+          <Grid columns={{ minWidth: 130, max: 4 }} gap={2} className="min-w-0">
+            {stats.map((stat) => (
               <VStack
                 key={stat.label}
                 gap={0.5}
                 paddingInline={4}
                 paddingBlock={3}
-                className={`min-w-24 flex-1 rounded-lg border border-border bg-surface ${
-                  index > 0 ? "ms-2" : ""
-                }`}
+                className="min-w-0 rounded-lg border border-border bg-surface"
               >
                 <Text
                   type="code"
@@ -602,7 +605,7 @@ export default function ProfileClient({ author }: { author: Author }) {
                 </Text>
               </VStack>
             ))}
-          </HStack>
+          </Grid>
 
           {/* Contribution activity */}
           <VStack

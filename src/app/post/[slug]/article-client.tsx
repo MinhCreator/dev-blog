@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -18,18 +18,25 @@ import { createMarkdownHeadingLinks } from "@astryxdesign/core/Markdown/plugins"
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Text } from "@astryxdesign/core/Text";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Badge } from "@astryxdesign/core/Badge";
+import { useToast } from "@astryxdesign/core/Toast";
 import {
   Bookmark,
   Check,
   Heart,
   Link2,
-  MessageSquare,
   Send,
   Share2,
 } from "lucide-react";
 import { useFollow, useSession } from "@/components/session";
-import { createComment, listComments, togglePostReaction, type Author, type Comment, type Post } from "@/lib/api";
+import {
+  createComment,
+  listComments,
+  toggleCommentReaction,
+  togglePostReaction,
+  type Author,
+  type Comment,
+  type Post,
+} from "@/lib/api";
 import { formatDate } from "@/lib/content";
 import { formatCompactNumber } from "@/lib/format";
 
@@ -99,13 +106,18 @@ export function ArticleRailOutline({
 
 export function AuthorFollowCard({ author }: { author: Author }) {
   const { followed, toggleFollow } = useFollow();
-  const isFollowed = followed.has(author.id);
+  const isFollowed = followed.has(author.handle);
 
   return (
     <VStack gap={3} paddingInline={5} paddingBlock={5} className="rounded-xl border border-border bg-surface">
       <HStack justify="between" vAlign="center" wrap="wrap" className="min-w-0">
         <HStack gap={3} vAlign="center" className="min-w-0">
-          <Avatar name={author.name ?? undefined} size="lg" tooltip={false} />
+          <Avatar
+            name={author.name ?? undefined}
+            src={author.avatarUrl ?? undefined}
+            size="lg"
+            tooltip={false}
+          />
           <VStack gap={0.5} className="min-w-0">
             <Link
               
@@ -128,12 +140,10 @@ export function AuthorFollowCard({ author }: { author: Author }) {
             onClick={() => toggleFollow(author.handle)}
           />
           <Button
-            label="Message"
-            icon={<Icon icon={MessageSquare} size="sm" />}
+            label="View profile"
             variant="secondary"
             size="sm"
             href={`/profile/${author.handle}`}
-            
           />
         </HStack>
       </HStack>
@@ -293,9 +303,9 @@ function CommentComposer({
   onCreated: () => void;
 }) {
   const [value, setValue] = useState("");
-  const [submitted, setSubmitted] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const showToast = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -303,10 +313,10 @@ function CommentComposer({
     setError("");
     setSubmitting(true);
     try {
-      await createComment({ postId, body: value });
-      setSubmitted(value);
+      await createComment({ postId, body: value.trim() });
       setValue("");
       onCreated();
+      showToast({ body: "Comment posted" });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Comment failed. Try again.",
@@ -319,7 +329,7 @@ function CommentComposer({
   return (
     <VStack gap={2} className="min-w-0">
       {error && (
-        <Text id="comment-error" color="secondary" size="sm">
+        <Text id="comment-error" className="text-error" size="sm" role="alert">
           {error}
         </Text>
       )}
@@ -337,45 +347,96 @@ function CommentComposer({
           Be kind. Kernel is a community, not a comment section.
         </Text>
         <Button
-          label={submitted ? "Comment posted" : "Post comment"}
+          label="Post comment"
           icon={<Icon icon={Send} size="sm" />}
           variant="primary"
           size="sm"
-          isDisabled={value.trim().length === 0 || submitted !== null || submitting}
+          isDisabled={value.trim().length === 0 || submitting}
           onClick={handleSubmit}
           type="button"
         />
       </HStack>
-      {submitted ? (
-        <VStack gap={2} paddingInline={4} paddingBlock={4} className="rounded-lg border border-border bg-body">
-          <HStack gap={2} vAlign="center">
-            <Avatar name="You" size="xsm" tooltip={false} />
-            <Text size="sm" weight="medium">
-              You
-            </Text>
-            <Badge label="Just now" variant="success" />
-          </HStack>
-          <Text className="k-pretty">{submitted}</Text>
-        </VStack>
-      ) : null}
     </VStack>
+  );
+}
+
+function countComments(comments: Comment[]): number {
+  return comments.reduce(
+    (total, comment) =>
+      total + 1 + (comment.replies ? countComments(comment.replies) : 0),
+    0,
   );
 }
 
 function CommentItem({
   comment,
   isReply = false,
+  onCreated,
 }: {
   comment: Comment;
   isReply?: boolean;
+  onCreated: () => void;
 }) {
   const author = comment.author;
   const [isLiked, setIsLiked] = useState(false);
+  const [liking, setLiking] = useState(false);
+  const [isReplying, setIsReplying] = useState(false);
+  const [replyBody, setReplyBody] = useState("");
+  const [postingReply, setPostingReply] = useState(false);
+  const [replyError, setReplyError] = useState("");
+
+  const toggleLike = async () => {
+    const previous = isLiked;
+    setIsLiked(!previous);
+    setLiking(true);
+    try {
+      await toggleCommentReaction(comment.id, "LIKE");
+    } catch {
+      setIsLiked(previous);
+    } finally {
+      setLiking(false);
+    }
+  };
+
+  const submitReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyBody.trim()) return;
+    setPostingReply(true);
+    setReplyError("");
+    try {
+      await createComment({
+        postId: comment.postId,
+        body: replyBody.trim(),
+        parentId: comment.id,
+      });
+      setReplyBody("");
+      setIsReplying(false);
+      onCreated();
+    } catch (err) {
+      setReplyError(
+        err instanceof Error ? err.message : "Reply failed. Try again.",
+      );
+    } finally {
+      setPostingReply(false);
+    }
+  };
 
   return (
-    <VStack gap={2} className={`min-w-0 ${isReply ? "ms-8 border-s border-border ps-4" : ""}`}>
+    <VStack
+      gap={2}
+      className={`min-w-0 ${
+        isReply
+          ? "ms-4 border-s border-border ps-3 sm:ms-8 sm:ps-4"
+          : ""
+      }`}
+    >
       <HStack gap={2} vAlign="center" className="min-w-0">
-        <Avatar name={author?.name ?? "Author"} size="xsm" tooltip={false} />
+        <Avatar
+          name={author?.name ?? "Author"}
+          src={author?.avatarUrl ?? undefined}
+          size="xsm"
+          tooltip={false}
+        />
         <Link
           
           href={`/profile/${author?.handle}`}
@@ -405,6 +466,7 @@ function CommentItem({
             tooltip={isLiked ? "Liked" : "Like this comment"}
             variant="ghost"
             size="sm"
+            isDisabled={liking}
             icon={
               <Icon
                 icon={Heart}
@@ -412,7 +474,7 @@ function CommentItem({
                 className={isLiked ? "fill-accent text-accent" : "text-secondary"}
               />
             }
-            onClick={() => setIsLiked(!isLiked)}
+            onClick={toggleLike}
           />
           <Text type="code" size="2xs" color="secondary" className="tabular-nums">
             {comment.reactions + (isLiked ? 1 : 0)}
@@ -420,17 +482,53 @@ function CommentItem({
         </HStack>
         {!isReply ? (
           <Button
-            label="Reply"
+            label={isReplying ? "Cancel reply" : "Reply"}
             variant="ghost"
             size="sm"
-            tooltip="Reply to this comment"
+            aria-expanded={isReplying}
+            onClick={() => setIsReplying((open) => !open)}
           />
         ) : null}
       </HStack>
+      {isReplying ? (
+        <form onSubmit={submitReply}>
+          <VStack gap={2} className="min-w-0">
+            <TextArea
+              label={`Reply to ${author?.name ?? "comment"}`}
+              value={replyBody}
+              onChange={setReplyBody}
+              rows={2}
+              status={
+                replyError ? { type: "error", message: replyError } : undefined
+              }
+            />
+            <HStack justify="end" gap={2}>
+              <Button
+                label="Cancel"
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsReplying(false)}
+              />
+              <Button
+                label="Post reply"
+                type="submit"
+                size="sm"
+                isDisabled={!replyBody.trim() || postingReply}
+                isLoading={postingReply}
+              />
+            </HStack>
+          </VStack>
+        </form>
+      ) : null}
       {comment.replies?.length ? (
         <VStack gap={4} paddingBlock={1}>
           {comment.replies.map((reply: Comment) => (
-            <CommentItem key={reply.id} comment={reply} isReply />
+            <CommentItem
+              key={reply.id}
+              comment={reply}
+              isReply
+              onCreated={onCreated}
+            />
           ))}
         </VStack>
       ) : null}
@@ -442,8 +540,9 @@ export function CommentsSection({ post }: { post: Post }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchComments = () => {
-    listComments(post.id!)
+  const fetchComments = useCallback(() => {
+    if (!post.id) return;
+    listComments(post.id)
       .then(({ data }) => {
         setComments(data);
       })
@@ -453,27 +552,29 @@ export function CommentsSection({ post }: { post: Post }) {
       .finally(() => {
         setLoading(false);
       });
-  };
+  }, [post.id]);
 
   useEffect(() => {
-    fetchComments();
-  }, [post.id]);
+    void fetchComments();
+  }, [fetchComments]);
+
+  const commentCount = useMemo(() => countComments(comments), [comments]);
 
   return (
     <VStack gap={5} className="min-w-0">
       <HStack justify="between" vAlign="center" className="min-w-0">
         <Heading level={2} className="text-lg tracking-tight">
-          Discussion ({post.comments})
+          Discussion ({loading ? post.comments : commentCount})
         </Heading>
         {!loading && comments.length > 0 ? (
           <Text type="code" size="2xs" color="secondary">
-            {comments.length} {comments.length === 1 ? "comment" : "comments"}
+            {comments.length} {comments.length === 1 ? "thread" : "threads"}
           </Text>
         ) : null}
       </HStack>
-      {loading ? null : (
-        <CommentComposer postId={post.id!} onCreated={fetchComments} />
-      )}
+      {loading ? null : post.id ? (
+        <CommentComposer postId={post.id} onCreated={fetchComments} />
+      ) : null}
       <Divider />
       {comments.length === 0 ? (
         <Text type="supporting" color="secondary" className="py-8 text-center">
@@ -482,7 +583,11 @@ export function CommentsSection({ post }: { post: Post }) {
       ) : (
         <VStack gap={6}>
           {comments.map((comment) => (
-            <CommentItem key={comment.id} comment={comment} />
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              onCreated={fetchComments}
+            />
           ))}
         </VStack>
       )}

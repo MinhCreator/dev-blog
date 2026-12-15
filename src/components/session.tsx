@@ -180,8 +180,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const isBookmarked = useCallback(
-    (postId: string) => {
-      return bookmarks.some((p) => p.id === postId);
+    (key: string) => {
+      return bookmarks.some((p) => p.id === key || p.slug === key);
     },
     [bookmarks],
   );
@@ -241,7 +241,6 @@ const FollowContext = createContext<FollowContextValue | null>(null);
 
 export function FollowProvider({ children }: { children: ReactNode }) {
   const [followed, setFollowed] = useState<ReadonlySet<string>>(new Set());
-  const { token } = useSession();
 
   const toggleFollow = useCallback(
     async (handle: string) => {
@@ -269,7 +268,7 @@ export function FollowProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [followed, token],
+    [followed],
   );
 
   const value = useMemo(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { PageHeading } from "@/components/page-heading";
 import { useSession } from "@/components/session";
 import {
@@ -14,52 +14,37 @@ import {
   CheckboxInput,
   TextInput,
 } from "@astryxdesign/core";
-import { updateMe } from "@/lib/api";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Text as CoreText } from "@astryxdesign/core/Text";
-import { User, Shield, Lock, Bell } from "lucide-react";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { useToast } from "@astryxdesign/core/Toast";
+import { updateMe, presignImage, confirmImage, type Author } from "@/lib/api";
+import { Shield, Lock, Bell } from "lucide-react";
 
 export default function SettingsClient() {
-  const { user, isSignedIn, logout } = useSession();
+  const { user, isSignedIn, loading, logout } = useSession();
 
-  const [drafts, setDrafts] = useState({
-    name: user?.name ?? "",
-    firstName: user?.firstName ?? "",
-    lastName: user?.lastName ?? "",
-    location: user?.location ?? "",
-    bio: user?.bio ?? "",
-    website: user?.links?.website ?? "",
-    twitter: user?.links?.twitter ?? "",
-    github: user?.links?.github ?? "",
-  });
-  const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
-  const [savingFields, setSavingFields] = useState<Set<string>>(new Set());
-
-  const saveProfileField = async (field: string) => {
-    const value = (drafts as Record<string, string>)[field];
-    setSavingFields((prev) => {
-      const next = new Set(prev);
-      next.add(field);
-      return next;
-    });
-    try {
-      await updateMe({ [field]: value || null });
-      setDirtyFields((prev) => {
-        const next = new Set(prev);
-        next.delete(field);
-        return next;
-      });
-    } catch {
-      // keep field dirty so the user can retry
-    } finally {
-      setSavingFields((prev) => {
-        const next = new Set(prev);
-        next.delete(field);
-        return next;
-      });
-    }
-  };
+  if (loading) {
+    return (
+      <VStack
+        gap={0}
+        className="k-tab-safe mx-auto min-w-0 max-w-2xl"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading settings"
+      >
+        <VStack gap={4} paddingBlock={6} paddingInline={4} className="min-w-0">
+          <StackItem className="h-3 w-20 rounded bg-muted" />
+          <StackItem className="h-9 w-48 rounded bg-muted" />
+          <StackItem className="h-4 w-full max-w-xl rounded bg-muted" />
+        </VStack>
+      </VStack>
+    );
+  }
 
   if (!isSignedIn || !user) {
     return (
@@ -95,6 +80,173 @@ export default function SettingsClient() {
     );
   }
 
+  return <SettingsForm key={user.id} user={user} logout={logout} />;
+}
+
+function SettingsForm({
+  user,
+  logout,
+}: {
+  user: Author;
+  logout: () => void;
+}) {
+  const showToast = useToast();
+
+  const [drafts, setDrafts] = useState({
+    name: user?.name ?? "",
+    firstName: user?.firstName ?? "",
+    lastName: user?.lastName ?? "",
+    location: user?.location ?? "",
+    bio: user?.bio ?? "",
+    website: user?.links?.website ?? "",
+    twitter: user?.links?.twitter ?? "",
+    github: user?.links?.github ?? "",
+  });
+  const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
+  const [savingFields, setSavingFields] = useState<Set<string>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Set<string>>(new Set());
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    user?.avatarUrl ?? null,
+  );
+  const [notificationsEnabled, setNotificationsEnabled] = useState(
+    user?.notificationsEnabled ?? true,
+  );
+  const [uploading, setUploading] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const avatarFileInputRef = useRef<HTMLInputElement>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
+
+  const saveProfileField = async (field: string) => {
+    const value = (drafts as Record<string, string>)[field];
+    setSavingFields((prev) => {
+      const next = new Set(prev);
+      next.add(field);
+      return next;
+    });
+    setSaveErrors((prev) => {
+      const next = new Set(prev);
+      next.delete(field);
+      return next;
+    });
+    try {
+      await updateMe({ [field]: value || null });
+      setDirtyFields((prev) => {
+        const next = new Set(prev);
+        next.delete(field);
+        return next;
+      });
+      const label = field.replace(/([A-Z])/g, " $1");
+      showToast({
+        body: `${label.charAt(0).toUpperCase() + label.slice(1)} saved`,
+      });
+    } catch {
+      setSaveErrors((prev) => {
+        const next = new Set(prev);
+        next.add(field);
+        return next;
+      });
+    } finally {
+      setSavingFields((prev) => {
+        const next = new Set(prev);
+        next.delete(field);
+        return next;
+      });
+    }
+  };
+
+  const uploadAvatar = useCallback(
+    async (file: File) => {
+      const userId = user?.id;
+      if (!userId) {
+        setUploadError("Please sign in to change your avatar.");
+        return;
+      }
+      setUploading(true);
+      setUploadProgress(0);
+      setUploadError(null);
+      try {
+        const { id: uploadId, uploadUrl, storagePath } = await presignImage({
+          purpose: "AVATAR",
+          contentType: file.type,
+          sizeBytes: file.size,
+          entityType: "PROFILE",
+          entityId: userId,
+        });
+
+        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const xhr = new XMLHttpRequest();
+        xhrRef.current = xhr;
+        xhr.open("PUT", uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.onload = () => {
+          xhrRef.current = null;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setUploadProgress(92);
+            resolve();
+          } else {
+            reject(
+              new Error(`Upload failed (${xhr.status}): ${xhr.responseText || xhr.statusText}`),
+            );
+          }
+        };
+        xhr.onerror = () => {
+          xhrRef.current = null;
+          reject(new Error("Upload failed: network error"));
+        };
+        xhr.ontimeout = () => {
+          xhrRef.current = null;
+          reject(new Error("Upload failed: timed out"));
+        };
+        xhr.send(file);
+        await promise;
+
+        await confirmImage(uploadId);
+        setUploadProgress(95);
+
+        const imageUrl = `https://wmsos.dpdns.org/${storagePath}`;
+        setUploadProgress(98);
+
+        await updateMe({ avatarUrl: imageUrl });
+        setAvatarUrl(imageUrl);
+        setUploadProgress(100);
+        showToast({ body: "Avatar updated" });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setUploadError(message || "Failed to update avatar.");
+      } finally {
+        xhrRef.current = null;
+        setUploading(false);
+        setUploadProgress(0);
+      }
+    },
+    [user, showToast],
+  );
+
+  const abortUpload = () => {
+    if (xhrRef.current) {
+      xhrRef.current.abort();
+      xhrRef.current = null;
+    }
+    setUploading(false);
+    setUploadProgress(0);
+    setUploadError(null);
+  };
+
+  const pickAvatar = () => {
+    setUploadError(null);
+    avatarFileInputRef.current?.click();
+  };
+
+  const initials = user.name
+    ? user.name
+        .split(" ")
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : user.handle.slice(0, 2).toUpperCase();
+
   return (
     <VStack gap={0} className="k-tab-safe mx-auto min-w-0 max-w-2xl">
       <VStack paddingBlock={6} paddingInline={4} className="min-w-0">
@@ -114,7 +266,13 @@ export default function SettingsClient() {
           <VStack gap={2} paddingBlock={4} paddingInline={4} className="rounded-lg border border-border bg-surface min-w-0">
             <HStack gap={3} vAlign="center" className="min-w-0">
               <StackItem className="shrink-0">
-                <Icon icon={User} size="lg" className="text-secondary" />
+                <Avatar
+                  src={avatarUrl ?? undefined}
+                  name={user.name ?? initials}
+                  size="lg"
+                  shape="circle"
+                  onClick={pickAvatar}
+                />
               </StackItem>
               <VStack gap={0.5} className="min-w-0 flex-1">
                 <Text weight="semibold">{user.name ?? "Unknown"}</Text>
@@ -133,6 +291,20 @@ export default function SettingsClient() {
               >
                 <CoreText size="2xs">View profile</CoreText>
               </Link>
+            </HStack>
+            <HStack gap={2} vAlign="center" wrap="wrap" className="min-w-0">
+              <Button
+                label="Change avatar"
+                variant="secondary"
+                size="sm"
+                isDisabled={uploading}
+                onClick={pickAvatar}
+              />
+              {uploadError && (
+                <Text type="code" size="2xs" className="text-error" role="alert">
+                  {uploadError}
+                </Text>
+              )}
             </HStack>
             <TextInput
               label="Name"
@@ -155,6 +327,11 @@ export default function SettingsClient() {
                 onClick={() => saveProfileField("name")}
               />
             )}
+            {saveErrors.has("name") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
+            )}
             <TextInput
               label="First name"
               value={drafts.firstName}
@@ -175,6 +352,11 @@ export default function SettingsClient() {
                 isDisabled={savingFields.has("firstName")}
                 onClick={() => saveProfileField("firstName")}
               />
+            )}
+            {saveErrors.has("firstName") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
             )}
             <TextInput
               label="Last name"
@@ -197,6 +379,11 @@ export default function SettingsClient() {
                 onClick={() => saveProfileField("lastName")}
               />
             )}
+            {saveErrors.has("lastName") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
+            )}
             <TextInput
               label="Location"
               value={drafts.location}
@@ -218,6 +405,11 @@ export default function SettingsClient() {
                 onClick={() => saveProfileField("location")}
               />
             )}
+            {saveErrors.has("location") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
+            )}
             <TextInput
               label="Bio"
               value={drafts.bio}
@@ -238,6 +430,11 @@ export default function SettingsClient() {
                 isDisabled={savingFields.has("bio")}
                 onClick={() => saveProfileField("bio")}
               />
+            )}
+            {saveErrors.has("bio") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
             )}
             <TextInput
               label="Website"
@@ -261,6 +458,11 @@ export default function SettingsClient() {
                 onClick={() => saveProfileField("website")}
               />
             )}
+            {saveErrors.has("website") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
+            )}
             <TextInput
               label="Twitter"
               value={drafts.twitter}
@@ -281,6 +483,11 @@ export default function SettingsClient() {
                 isDisabled={savingFields.has("twitter")}
                 onClick={() => saveProfileField("twitter")}
               />
+            )}
+            {saveErrors.has("twitter") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
             )}
             <TextInput
               label="GitHub"
@@ -303,8 +510,58 @@ export default function SettingsClient() {
                 onClick={() => saveProfileField("github")}
               />
             )}
+            {saveErrors.has("github") && (
+              <Text type="code" size="2xs" className="text-error" role="alert">
+                Failed to save. Try again.
+              </Text>
+            )}
+            <input
+              ref={avatarFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/avif"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadAvatar(file);
+                e.target.value = "";
+              }}
+            />
           </VStack>
         </VStack>
+
+        {uploading && (
+          <Dialog
+            isOpen={true}
+            onOpenChange={() => abortUpload()}
+            purpose="required"
+          >
+            <Layout>
+              <DialogHeader title="Uploading avatar" onOpenChange={() => {}} />
+              <LayoutContent padding={4} className="k-tab-safe">
+                <VStack gap={3}>
+                  <Text weight="semibold">Avatar</Text>
+                  <ProgressBar
+                    value={uploadProgress}
+                    label="Upload progress"
+                    hasValueLabel
+                    variant="accent"
+                  />
+                  <Text type="code" size="2xs" color="secondary">
+                    {uploadProgress}% complete
+                  </Text>
+                </VStack>
+              </LayoutContent>
+              <LayoutFooter hasDivider>
+                <Button
+                  label="Cancel"
+                  variant="ghost"
+                  size="sm"
+                  onClick={abortUpload}
+                />
+              </LayoutFooter>
+            </Layout>
+          </Dialog>
+        )}
 
         <Divider className="my-6" />
 
@@ -331,8 +588,8 @@ export default function SettingsClient() {
                 onClick={logout}
               />
             </HStack>
-              </VStack>
-            </VStack>
+          </VStack>
+        </VStack>
 
         <Divider className="my-6" />
 
@@ -349,9 +606,40 @@ export default function SettingsClient() {
               <CheckboxInput
                 label="Email notifications"
                 description="Get notified when someone reacts to your post, comments, or follows you."
-                value={user.notificationsEnabled ?? true}
+                value={notificationsEnabled}
                 onChange={(checked) => {
-                  void updateMe({ notificationsEnabled: checked }).catch(() => {});
+                  const previous = notificationsEnabled;
+                  setNotificationsEnabled(checked);
+                  setSavingFields((prev) => {
+                    const next = new Set(prev);
+                    next.add("notificationsEnabled");
+                    return next;
+                  });
+                  void updateMe({ notificationsEnabled: checked })
+                    .then(() => {
+                      setSavingFields((prev) => {
+                        const next = new Set(prev);
+                        next.delete("notificationsEnabled");
+                        return next;
+                      });
+                      showToast({
+                        body: checked
+                          ? "Email notifications enabled"
+                          : "Email notifications disabled",
+                      });
+                    })
+                    .catch(() => {
+                      setNotificationsEnabled(previous);
+                      setSavingFields((prev) => {
+                        const next = new Set(prev);
+                        next.delete("notificationsEnabled");
+                        return next;
+                      });
+                      showToast({
+                        type: "error",
+                        body: "Could not update notifications",
+                      });
+                    });
                 }}
               />
             </HStack>

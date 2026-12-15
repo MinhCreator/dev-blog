@@ -53,7 +53,7 @@ type HomeViewProps = {
   page: number;
   followedCount: number;
   hasLoadError: boolean;
-  onChangeTab: (tab: FeedTab) => void;
+  onChangeTab: (tab: HomeTab) => void;
   onChangePage: (page: number) => void;
   onClearTopic: () => void;
 };
@@ -216,6 +216,7 @@ export default function HomeView({
                     <HStack gap={2} vAlign="center" className="min-w-0">
                       <Avatar
                         name={featured.author?.name ?? "Author"}
+                        src={featured.author?.avatarUrl ?? undefined}
                         size="xsm"
                         tooltip={false}
                       />
@@ -269,19 +270,19 @@ export default function HomeView({
 
       <Section variant="transparent" paddingBlock={4} paddingInline={4} id="feed">
         <VStack gap={4} className="min-w-0">
-          {pagePosts.length === 0 && (tab === "bookmarks" || tab === "history") ? null : (
-            <TabList
-              value={tab}
-              onChange={(value) => onChangeTab(value as FeedTab)}
-              size="sm"
-              hasDivider
-              aria-label="Feed filters"
-            >
-              {feedTabs.map((feedTab) => (
-                <Tab key={feedTab.value} value={feedTab.value} label={feedTab.label} />
-              ))}
-            </TabList>
-          )}
+          <TabList
+            value={tab}
+            onChange={(value) => onChangeTab(value as HomeTab)}
+            size="sm"
+            hasDivider
+            aria-label="Feed filters"
+          >
+            {feedTabs.map((feedTab) => (
+              <Tab key={feedTab.value} value={feedTab.value} label={feedTab.label} />
+            ))}
+            <Tab value="bookmarks" label="Bookmarks" />
+            <Tab value="history" label="History" />
+          </TabList>
 
           {pagePosts.length > 0 ? (
             <VStack gap={0}>
