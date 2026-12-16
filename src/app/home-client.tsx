@@ -163,12 +163,6 @@ export default function HomeClient() {
     }
   }, [tab, posts, followed, storedPosts]);
 
-  const feedTab: FeedTab = (
-    TAB_VALUES as string[]
-  ).includes(tab as string)
-    ? (tab as FeedTab)
-    : "latest";
-
   const setParam = useCallback(
     (key: string, value: string | null) => {
       const url = new URL(window.location.href);
@@ -195,7 +189,13 @@ export default function HomeClient() {
           </LayoutContent>
         }
         end={
-          <LayoutPanel width={300} label="Community rail" role="complementary" padding={0}>
+          <LayoutPanel
+            width={300}
+            label="Community rail"
+            role="complementary"
+            padding={0}
+            className="hidden xl:block"
+          >
             <HomeRail
               activeTag={topic}
               onTagSelect={(slug) => setParam("topic", slug)}
@@ -211,9 +211,9 @@ export default function HomeClient() {
       height="fill"
       padding={0}
       content={
-        <LayoutContent padding={4}>
+        <LayoutContent padding={4} className="k-tab-safe">
           <HomeView
-            tab={feedTab}
+            tab={tab}
             posts={visiblePosts}
             topic={topic}
             page={page}
@@ -226,7 +226,13 @@ export default function HomeClient() {
         </LayoutContent>
       }
       end={
-        <LayoutPanel width={300} label="Community rail" role="complementary" padding={0}>
+        <LayoutPanel
+          width={300}
+          label="Community rail"
+          role="complementary"
+          padding={0}
+          className="hidden xl:block"
+        >
           <HomeRail activeTag={topic} onTagSelect={(slug) => setParam("topic", slug)} />
         </LayoutPanel>
       }

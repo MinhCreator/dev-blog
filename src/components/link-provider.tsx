@@ -8,9 +8,10 @@ import type { ReactNode } from "react";
 // Next's Link forwards unknown props to the rendered anchor, which would add a
 // client-only `to` attribute and break hydration. This shim drops it.
 function NextLinkShim({
-  to: _to,
+  to,
   ...props
 }: React.ComponentProps<typeof NextLink> & { to?: unknown }) {
+  void to;
   return <NextLink {...props} />;
 }
 

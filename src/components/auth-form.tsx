@@ -49,6 +49,7 @@ function toAuthor(user: any): Author {
     },
     followers: user.followers ?? 0,
     following: user.following ?? 0,
+    notificationsEnabled: user.notificationsEnabled ?? true,
     joined: user.joined ?? user.createdAt ?? "",
   };
 }
@@ -83,6 +84,15 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
   const markTouched = useCallback((field: string) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
   }, []);
+
+  const switchMode = () => {
+    setMode((prev) => (prev === "signin" ? "register" : "signin"));
+    setPassword("");
+    setIsVisible(false);
+    setServerError("");
+    setFieldErrors({});
+    setTouched({});
+  };
 
   // check password strength
   const strength = checkStrength(password);
@@ -189,12 +199,12 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
     5: "w-full",
   };
 
-  const fillColor =
+  const fillClass =
     strengthScore <= 2
-      ? "--color-error"
+      ? "bg-[var(--color-error)]"
       : strengthScore <= 4
-        ? "--color-accent"
-        : "--color-success";
+        ? "bg-[var(--color-accent)]"
+        : "bg-[var(--color-success)]";
 
   return (
     <Form
@@ -219,18 +229,16 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
               {mode === "signin" ? "Sign in" : "Create account"}
             </Heading>
             {serverError && (
-              <VStack gap={1} className="min-w-0 mt-1">
-                <div
-                  id={errorSummaryId}
-                  role="alert"
-                  aria-live="polite"
-                  className="min-w-0"
-                >
-                  <Text color="secondary" size="sm">
-                    {serverError}
-                  </Text>
-                </div>
-              </VStack>
+              <div
+                id={errorSummaryId}
+                role="alert"
+                aria-live="polite"
+                className="min-w-0 mt-1"
+              >
+                <Text className="text-error" size="sm">
+                  {serverError}
+                </Text>
+              </div>
             )}
           </VStack>
           <StackItem className="shrink-0">
@@ -239,9 +247,9 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
               size="sm"
               onClick={onClose}
               aria-label="Close"
-              className={cn("h-sm w-auto", mode === "signin" ? "hidden" : "")}
+              className="h-8 w-8 p-0"
             >
-              <X size={25} aria-hidden="true" />
+              <X size={18} aria-hidden="true" />
             </Button>
           </StackItem>
         </HStack>
@@ -253,6 +261,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -285,6 +294,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
               <Label htmlFor="firstName">First name</Label>
               <Input
                 id="firstName"
+                autoComplete="given-name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 onBlur={() => {
@@ -316,6 +326,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
               <Label htmlFor="lastName">Last name</Label>
               <Input
                 id="lastName"
+                autoComplete="family-name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 onBlur={() => {
@@ -352,6 +363,7 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
             <Input
               id="password"
               type={isVisible ? "text" : "password"}
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -412,13 +424,14 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
                 aria-valuemin={0}
                 aria-valuemax={5}
                 aria-label="Password strength"
-                className={cn(
-                  "h-1 w-full bg-[var(--color-background-muted)] rounded-full overflow-hidden mb-4",
-                  widthClasses[strengthScore],
-                )}
+                className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[var(--color-background-muted)]"
               >
                 <div
-                  className={`h-full transition-all duration-500 ease-out ${widthClasses[strengthScore]} bg-[var(${fillColor})]`}
+                  className={cn(
+                    "h-full transition-all duration-500 ease-out",
+                    fillClass,
+                    widthClasses[strengthScore],
+                  )}
                 />
               </div>
 
@@ -476,8 +489,15 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
           size="sm"
           className="w-full"
           disabled={loading || !email || !password}
+          aria-busy={loading}
         >
-          {mode === "signin" ? "Sign in" : "Create account"}
+          {loading
+            ? mode === "signin"
+              ? "Signing in…"
+              : "Creating account…"
+            : mode === "signin"
+              ? "Sign in"
+              : "Create account"}
         </Button>
       </VStack>
 
@@ -536,22 +556,11 @@ export function AuthForm({ onClose }: { onClose: () => void }) {
               ? "Already have an account?"
               : "New to Kernel?"}
           </Text>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              mode === "signin" ? setMode("register") : setMode("signin")
-            }
-            // disabled={mode === "signin"}
-          >
+          <Button variant="outline" size="sm" onClick={switchMode}>
             {mode === "register" ? "Sign in" : "Create account"}
           </Button>
         </HStack>
       </VStack>
-
-      <Button variant="ghost" size="sm" onClick={onClose}>
-        Close
-      </Button>
     </Form>
   );
 }

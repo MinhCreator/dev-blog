@@ -5,7 +5,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Link } from "@astryxdesign/core/Link";
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -103,14 +103,14 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
             paddingBlock={5}
             className="border-b border-border"
           >
-            <div className="h-3 w-24 rounded bg-muted" />
+            <StackItem className="h-3 w-24 rounded bg-muted" />
             {[0, 1, 2, 3].map((row) => (
               <HStack key={row} gap={2} justify="between" vAlign="center">
                 <HStack gap={2} vAlign="center" className="min-w-0">
-                  <div className="h-6 w-6 rounded-full bg-muted" />
-                  <div className="h-3 w-28 rounded bg-muted" />
+                  <StackItem className="h-6 w-6 rounded-full bg-muted" />
+                  <StackItem className="h-3 w-28 rounded bg-muted" />
                 </HStack>
-                <div className="h-3 w-10 rounded bg-muted" />
+                <StackItem className="h-3 w-10 rounded bg-muted" />
               </HStack>
             ))}
           </VStack>
@@ -238,7 +238,12 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
               <HStack key={author.id} gap={2} justify="between" vAlign="center">
                 <HStack gap={2} vAlign="center" className="min-w-0">
                   <Link  href={`/profile/${author.handle ?? author.id}`} hasUnderline={false}>
-                    <Avatar name={author.name ?? "Author"} size="sm" tooltip={false} />
+                    <Avatar
+                      name={author.name ?? "Author"}
+                      src={author.avatarUrl ?? undefined}
+                      size="sm"
+                      tooltip={false}
+                    />
                   </Link>
                   <VStack gap={0} className="min-w-0">
                     <Link
@@ -265,6 +270,7 @@ export function HomeRail({ activeTag, onTagSelect }: HomeRailProps = {}) {
                   size="sm"
                   tooltip={isFollowed ? "Unfollow" : `Follow ${author.name}`}
                   onClick={() => toggleFollow(author.handle)}
+                  aria-pressed={isFollowed}
                 />
               </HStack>
             );

@@ -24,6 +24,7 @@ const AuthorSchema = z
     twitter: z.string().nullable(),
     avatarUrl: z.string().nullable(),
     coverUrl: z.string().nullable(),
+    notificationsEnabled: z.boolean(),
     followers: z.number(),
     following: z.number(),
     joined: z.string().nullable(),
@@ -355,12 +356,112 @@ export function searchProfiles(params: {
   return api.get<{ data: any[]; meta: any }>(`/profiles/search?${qs}`);
 }
 
-export function updateUser(id: string, body: any) {
-  return api.patch<any>(`/users/${encodeURIComponent(id)}`, body);
+export type AdminUser = {
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  role: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  name: string | null;
+  handle: string | null;
+  bio: string | null;
+  location: string | null;
+  website: string | null;
+  github: string | null;
+  twitter: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  notificationsEnabled: boolean;
+  followers: number;
+  following: number;
+};
+
+export type AdminStats = {
+  users: {
+    total: number;
+    active: number;
+    byRole: Record<string, number>;
+  };
+  posts: { total: number; published: number; drafts: number };
+  comments: { total: number };
+  discussions: { total: number };
+  tags: { total: number };
+};
+
+export type AuditEvent = {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  ip: string | null;
+  createdAt: string;
+};
+
+export function updateUser(id: string, body: Record<string, unknown>) {
+  return api.patch<AdminUser>(`/users/${encodeURIComponent(id)}`, body);
 }
 
 export function updateMe(body: any) {
   return api.patch<any>("/users/me", body);
+}
+
+export function listUsers(params?: {
+  search?: string;
+  role?: string;
+  isActive?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.search) qs.set("search", params.search);
+  if (params?.role) qs.set("role", params.role);
+  if (params?.isActive) qs.set("isActive", params.isActive);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString() ? `/users?${qs}` : "/users";
+  return api.get<{
+    data: AdminUser[];
+    meta: { total: number; page: number; limit: number; pages: number };
+  }>(path);
+}
+
+export function revokeUserSessions(id: string) {
+  return api.post<{ status: string; tokenVersion: number }>(
+    `/users/${encodeURIComponent(id)}/revoke-sessions`,
+    {},
+  );
+}
+
+export function getAdminStats() {
+  return api.get<AdminStats>("/admin/stats");
+}
+
+export function listAuditEvents(params?: {
+  action?: string;
+  entityType?: string;
+  entityId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.action) qs.set("action", params.action);
+  if (params?.entityType) qs.set("entityType", params.entityType);
+  if (params?.entityId) qs.set("entityId", params.entityId);
+  if (params?.from) qs.set("from", params.from);
+  if (params?.to) qs.set("to", params.to);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString() ? `/audit?${qs}` : "/audit";
+  return api.get<{
+    data: AuditEvent[];
+    meta: { total: number; page: number; limit: number; pages: number };
+  }>(path);
 }
 
 // ---------------------------------------------------------------------------
@@ -506,4 +607,43 @@ export function searchDiscussions(params: {
   if (params.page) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
   return api.get<{ data: any[]; meta: any }>(`/discussions/search?${qs}`);
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+export interface NotificationItem {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  href: string;
+  time: string;
+  isUnread: boolean;
+}
+
+export function listNotifications(params?: {
+  page?: number;
+  limit?: number;
+  unreadOnly?: boolean;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.unreadOnly) qs.set("unread", "true");
+  const path = qs.toString() ? `/notifications?${qs}` : "/notifications";
+  return api.get<{ data: any[]; meta: any; unreadCount: number }>(path);
+}
+
+export function markNotificationRead(id: string) {
+  return api.patch<unknown>(`/notifications/${encodeURIComponent(id)}/read`);
+}
+
+export function markAllNotificationsRead() {
+  return api.post<{ status: string }>("/notifications/mark-all-read");
+}
+
+export function deleteNotification(id: string) {
+  return api.del<unknown>(`/notifications/${encodeURIComponent(id)}`);
 }

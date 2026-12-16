@@ -36,7 +36,11 @@ export function PageHeading({
           </Text>
         ) : null}
       </VStack>
-      {actions ? <HStack className="shrink-0">{actions}</HStack> : null}
+      {actions ? (
+        <HStack gap={2} vAlign="center" wrap="wrap" className="shrink-0">
+          {actions}
+        </HStack>
+      ) : null}
     </HStack>
   );
 }

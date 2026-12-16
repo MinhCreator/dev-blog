@@ -102,7 +102,12 @@ export default async function ArticlePage({
               </Text>
               <Divider className="my-5" />
               <HStack gap={3} vAlign="center" wrap="wrap" className="min-w-0">
-                <Avatar name={author?.name ?? "Author"} size="sm" tooltip={false} />
+                <Avatar
+                  name={author?.name ?? "Author"}
+                  src={author?.avatarUrl ?? undefined}
+                  size="sm"
+                  tooltip={false}
+                />
                 <VStack gap={0.5} className="min-w-0">
                   <Link
                     href={`/profile/${author?.handle}`}
@@ -167,7 +172,12 @@ export default async function ArticlePage({
         </LayoutContent>
       }
       end={
-        <LayoutPanel width={280} label="Article rail" role="complementary">
+        <LayoutPanel
+          width={280}
+          label="Article rail"
+          role="complementary"
+          className="hidden xl:block"
+        >
           <VStack gap={5} paddingInline={5} paddingBlock={5}>
             <VStack gap={2}>
               <Text

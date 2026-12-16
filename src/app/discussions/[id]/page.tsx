@@ -234,9 +234,15 @@ export default function DiscussionPage() {
               />
               <VStack gap={1} className="min-w-0 flex-1">
                 <HStack gap={2} vAlign="center" wrap="wrap">
-                  <Text size="sm" weight="medium">
-                    {item.author?.name ?? "Author"}
-                  </Text>
+                  <Link
+                    href={`/profile/${item.author?.handle ?? ""}`}
+                    color="inherit"
+                    hasUnderline={false}
+                  >
+                    <Text size="sm" weight="medium">
+                      {item.author?.name ?? "Author"}
+                    </Text>
+                  </Link>
                   <Text type="code" size="2xs" color="secondary">
                     {formatDate(item.createdAt)}
                   </Text>

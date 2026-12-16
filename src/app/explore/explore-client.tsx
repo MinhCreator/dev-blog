@@ -77,6 +77,12 @@ export default function ExploreClient() {
     id: string;
     title: string;
     authorId: string;
+    author?: {
+      id: string;
+      name?: string | null;
+      handle?: string | null;
+      avatarUrl?: string | null;
+    } | null;
     tagSlugs: string[];
     replies: number;
     isAnswered: boolean;
@@ -127,6 +133,12 @@ export default function ExploreClient() {
             id: string;
             title: string;
             authorId: string;
+            author?: {
+              id: string;
+              name?: string | null;
+              handle?: string | null;
+              avatarUrl?: string | null;
+            } | null;
             tagSlugs?: string[];
             replies?: number;
             isAnswered?: boolean;
@@ -136,6 +148,7 @@ export default function ExploreClient() {
           id: d.id,
           title: d.title,
           authorId: d.authorId,
+          author: d.author ?? null,
           tagSlugs: d.tagSlugs ?? [],
           replies: d.replies ?? 0,
           isAnswered: d.isAnswered ?? false,
@@ -361,7 +374,7 @@ export default function ExploreClient() {
                 <Button label="Clear tag" variant="ghost" size="sm" onClick={clearTag} />
               </HStack>
             ) : null}
-            <Text type="code" size="2xs" color="secondary" className="ms-auto tabular-nums">
+            <Text type="code" size="2xs" color="secondary" className="tabular-nums sm:ms-auto">
               {results.length} article{results.length === 1 ? "" : "s"}
             </Text>
           </HStack>
@@ -539,7 +552,7 @@ export default function ExploreClient() {
           </VStack>
           <VStack gap={0}>
             {fetchedDiscussions.map((discussion) => {
-              const author = fetchedAuthors[discussion.authorId];
+              const author = discussion.author ?? fetchedAuthors[discussion.authorId];
               return (
                 <HStack
                   key={discussion.id}
@@ -553,12 +566,23 @@ export default function ExploreClient() {
                     <Icon icon={MessageSquare} size="sm" className="shrink-0 text-secondary" />
                   )}
                   <VStack gap={0.5} className="min-w-0 flex-1">
-                    <Text size="sm" weight="medium" className="k-pretty">
-                      {discussion.title}
-                    </Text>
+                    <Link
+                      href={`/discussions/${discussion.id}`}
+                      color="inherit"
+                      hasUnderline={false}
+                    >
+                      <Text size="sm" weight="medium" className="k-pretty">
+                        {discussion.title}
+                      </Text>
+                    </Link>
                     <HStack gap={2} vAlign="center" wrap="wrap">
                       <HStack gap={1.5} vAlign="center">
-                        <Avatar name={author?.name ?? "Author"} size="xsm" tooltip={false} />
+                        <Avatar
+                          name={author?.name ?? "Author"}
+                          src={author?.avatarUrl ?? undefined}
+                          size="xsm"
+                          tooltip={false}
+                        />
                         <Text type="supporting" color="secondary">
                           {author?.name ?? "Author"}
                         </Text>
@@ -627,7 +651,12 @@ export default function ExploreClient() {
                 >
                   <HStack gap={3} vAlign="center" className="min-w-0">
                     <Link  href={`/profile/${author.handle ?? author.id}`} hasUnderline={false}>
-                      <Avatar name={author.name ?? "Author"} size="md" tooltip={false} />
+                      <Avatar
+                        name={author.name ?? "Author"}
+                        src={author.avatarUrl ?? undefined}
+                        size="md"
+                        tooltip={false}
+                      />
                     </Link>
                     <VStack gap={0} className="min-w-0">
                       <Link
