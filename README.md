@@ -1,6 +1,12 @@
 # Kernel Dev Blog
 
+![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)
+
 A Next.js 16 App Router developer community platform ("Kernel") for technical articles, tutorials, open-source write-ups, and discussions. Built with React 19, TypeScript, Tailwind CSS 4, and the Astryx design system (v0.7.17). Package manager: bun 1.4.4.
+
+## Preview
+
+![Kernel Dev Blog home feed](./public/preview/home.png)
 
 The frontend consumes the separate **Kernel Blog API** backend (`blog-backend/`, Express 5 + Prisma 7 + PostgreSQL) over HTTP. Browser requests go through the same-origin proxy route `src/app/api/proxy/[...path]/route.ts`, which forwards to server-only `BACKEND_URL` (default `http://localhost:3000/api`); Server Components call `BACKEND_URL` directly. Auth uses JWT access/refresh tokens: the backend sets HttpOnly refresh cookies, while the frontend stores the access token in memory and `localStorage` (`devblog_access_token`) and sends it as `Authorization: Bearer`.
 
