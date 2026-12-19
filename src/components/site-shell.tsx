@@ -188,7 +188,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
     <SideNavSection title="Discover">
       <SidebarNavItem href="/explore" isActive={isRouteSelected("/explore")}>
         <Icon icon={Compass} size="sm" className="shrink-0" />
-        {!isCollapsed && "Explore topics"}
+        {!isCollapsed && "Explore"}
       </SidebarNavItem>
       <SidebarNavItem
         href="/discussions"

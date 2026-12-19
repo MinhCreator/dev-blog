@@ -20,7 +20,7 @@ The frontend consumes the separate **Kernel Blog API** backend (`blog-backend/`,
 - **Write** — Markdown editor (`@uiw/react-markdown-editor` / CodeMirror) with live preview, cover upload, tag selection, local draft autosave indicator, publish.
 - **Profiles** — cover and avatar upload, follow/unfollow, articles/bookmarks/about tabs, stats, 12-week publishing activity, social links.
 - **Settings** — per-field profile editing, avatar upload, notification preference toggle, sign out.
-- **Admin** (`/admin`, role-gated) — tabbed dashboard: overview stat tiles, user management (search, role, active, revoke sessions), post management (status filter, delete, incl. drafts), discussion management (answered filter, mark answered/reopen, delete), image management (status filter, delete), paginated audit log.
+- **Admin** (`/admin`, role-gated) — tabbed dashboard: overview stat tiles, user management (search, role, active, revoke sessions), post management (status filter, edit, delete, incl. drafts), discussion management (answered filter, edit title, mark answered/reopen, delete), tag management (create, edit, delete), image management (status filter, delete), paginated audit log.
 - **Shell** — responsive navigation, collapsible desktop sidebar, mobile top nav + fixed bottom tab bar, command palette (`⌘K` / `Ctrl+K`), notifications popover with unread state and 60s polling, light/dark/system theme toggle.
 - **Image uploads** — presigned direct-to-R2 upload flow (`presignImage` → XHR PUT with progress → `confirmImage`) for article covers, avatars, and profile covers.
 
@@ -64,7 +64,9 @@ dev-blog/
 │   │   ├── write/              # /write — Markdown editor, cover upload, tags, publish
 │   │   ├── discussions/        # /discussions and /discussions/[id] (client)
 │   │   ├── settings/           # /settings — profile, notifications, account
-│   │   └── admin/              # /admin — role-gated tabbed dashboard (users, posts, discussions, images, audit)
+│   │   └── admin/              # /admin — role-gated tabbed dashboard
+│   │       ├── admin-client.tsx  # Entry: admin gates + dashboard shell (tabs, stats)
+│   │       └── tabs/           # One module per tab: overview, users, posts, discussions, tags, images, audit + helpers.tsx
 │   ├── components/             # Shared UI components
 │   │   ├── site-shell.tsx      # App shell: nav, sidebar, notifications, command palette, auth dialog
 │   │   ├── home-view.tsx       # Feed layout (featured, tabs, pagination, empty states)
@@ -144,15 +146,15 @@ Fetch client using Zod-defined types/schemas (`Author`, `Post`, `Comment`) in `s
 
 - **Auth**: `authLogin`, `authRegister`, `authMe`, `authRefresh` (unused by session provider), `authLogout`
 - **Posts**: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `togglePostReaction`, `searchPosts`, `getTrendingTags`, `getTrendingTopics`, `getPopularDevelopers`, `getWeeklyHighlights`, `listAdminPosts` (admin listing incl. drafts)
-- **Tags**: `listTags`, `getTag`, `searchTags`
+- **Tags**: `listTags`, `getTag`, `searchTags`, `createTag`, `updateTag`, `deleteTag`
 - **Profiles & Users**: `getProfile`, `followProfile`, `unfollowProfile`, `searchProfiles`, `updateMe`, `updateUser`, `listUsers`, `revokeUserSessions`
 - **Admin/Audit**: `getAdminStats`, `listAuditEvents`
 - **Comments**: `listComments`, `createComment`, `toggleCommentReaction`
 - **Uploads**: `presignImage`, `confirmImage`, `getImageContentUrl` (exported, currently unused), `listImages`, `deleteImage`
-- **Discussions**: `listDiscussions`, `getDiscussion`, `createDiscussion`, `createDiscussionReply`, `searchDiscussions`, `deleteDiscussion`, `setDiscussionAnswered`
+- **Discussions**: `listDiscussions`, `getDiscussion`, `createDiscussion`, `createDiscussionReply`, `searchDiscussions`, `deleteDiscussion`, `setDiscussionAnswered`, `updateDiscussion`
 - **Notifications**: `listNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `deleteNotification`
 
-Types exported: `Author`, `Post`, `Comment`, `PresignedImage`, `AdminUser`, `AdminStats`, `AuditEvent`, `NotificationItem`, `DiscussionItem`, `ImageItem`.
+Types exported: `Author`, `Post`, `Comment`, `PresignedImage`, `AdminUser`, `AdminStats`, `AuditEvent`, `NotificationItem`, `DiscussionItem`, `ImageItem`, `TagItem`.
 
 ---
 

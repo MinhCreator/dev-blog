@@ -59,6 +59,9 @@ Paths are relative to the base URL.
 | `listTags({ page?, limit? })` | `GET /tags` |
 | `getTag(slug)` | `GET /tags/:slug` |
 | `searchTags({ q, page?, limit? })` | `GET /tags/search` |
+| `createTag({ slug, label, description?, tone? })` | `POST /tags` | admin: `post:write`; 409 on duplicate slug |
+| `updateTag(slug, { label?, description?, tone? })` | `PATCH /tags/:slug` | admin: `post:write` |
+| `deleteTag(slug)` | `DELETE /tags/:slug` | admin: `post:write`; 204 |
 
 ### Profiles and users
 
@@ -106,6 +109,7 @@ Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type
 | `searchDiscussions({ q, page?, limit? })` | `GET /discussions/search` |
 | `deleteDiscussion(id)` | `DELETE /discussions/:id` | author or ADMIN; 204 |
 | `setDiscussionAnswered(id, isAnswered)` | `PATCH /discussions/:id` | author or ADMIN; toggles answered flag |
+| `updateDiscussion(id, { title?, isAnswered? })` | `PATCH /discussions/:id` | author or ADMIN; edit title and/or answered flag |
 
 ### Notifications
 
@@ -124,6 +128,7 @@ Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type
 - `PresignedImage`: upload intent fields including `id`, `uploadUrl`, `storagePath`, `expiresIn`, `headers`.
 - `AdminUser`, `AdminStats`, `AuditEvent`: admin dashboard API shapes.
 - `DiscussionItem`: discussion thread shape used by the admin dashboard (`id`, `title`, `author`, `tagSlugs`, `replies`, `isAnswered`, `activity`, timestamps, `isAuthor`).
+- `TagItem`: tag shape (`slug`, `label`, `description`, `tone`, `postCount`) used by the admin dashboard tag management.
 - `ImageItem`: uploaded image record shape used by the admin dashboard (`id`, `uploadedById`, `purpose`, `entityType`, `entityId`, `mime`, `sizeBytes`, `storagePath`, `publicUrl`, `status`, `expiresAt`, `confirmedAt`, `createdAt`).
 - `NotificationItem`: notification UI shape (`id`, `actor`, `action`, `target`, `href`, `time`, `isUnread`); the shell maps backend fields into it.
 

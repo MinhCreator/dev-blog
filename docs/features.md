@@ -5,7 +5,7 @@ Implementation map for every user-facing surface.
 ## Shell (`src/components/site-shell.tsx`)
 
 - Top nav: Kernel mark/wordmark, Home and Explore links below `md`, search button (`⌘K`), notifications bell, light/dark toggle, Write button (signed in), account dropdown.
-- Desktop sidebar (`lg+`): groups "Your feed" (Home feed, Following with count, Popular articles, Bookmarks, Reading history), "Discover" (Explore topics, Discussions, All tags), and "Administration" > Dashboard for `user.role === "ADMIN"`. Collapsible.
+- Desktop sidebar (`lg+`): groups "Your feed" (Home feed, Following with count, Popular articles, Bookmarks, Reading history), "Discover" (Explore, Discussions, All tags), and "Administration" > Dashboard for `user.role === "ADMIN"`. Collapsible.
 - Mobile (`< lg`): fixed bottom `MobileTabBar` with Home, Explore, Search, Write, Profile/Sign in; hidden on `/write`. Top nav Home/Explore hidden below `md`; `.astryx-layout-panel` hidden below `lg`.
 - Auth dialog opens on `window` event `devblog:signin` (dispatched by settings, admin, write, discussions pages when signed out).
 - Notifications: signed-in shell polls `listNotifications()` every 60s, shows unread dot/count, opens popover with mark-all-read and per-item delete.
@@ -81,11 +81,12 @@ Implementation map for every user-facing surface.
 ## Admin (`/admin`)
 
 - Client-side gates: loading state; signed-out prompt opening the sign-in dialog; non-admin message showing the account role; only `user.role === "ADMIN"` renders `AdminDashboard`.
-- Tabbed layout (`TabList`/`Tab`): Overview, Users, Posts, Discussions, Images, Audit log. Each tab loads its data independently; shared `PaginationControls` component for paging.
+- Tabbed layout (`TabList`/`Tab`): Overview, Users, Posts, Discussions, Tags, Images, Audit log. Each tab is its own module under `src/app/admin/tabs/` (shared constants, formatters, and `PaginationControls` in `tabs/helpers.tsx`); tabs load their data independently.
 - **Overview**: stat tiles from `getAdminStats()` (users, administrators, published posts, comments, discussions, tags) with icons.
 - **Users tab**: paginated `listUsers({ search, page, limit: 10 })` with debounced search; display name, email/handle, role selector → `updateUser(id, { role })`; active switch → `updateUser(id, { isActive })`; revoke sessions IconButton → `revokeUserSessions(id)`; protects current admin from self-demotion/deactivation.
-- **Posts tab**: `listAdminPosts({ status, page, limit: 10 })` (admin-only endpoint incl. drafts) with status filter (All/Published/Draft); title/slug, author, status badge (Featured/Staff pick/Published/Draft), tag badges, published date, delete IconButton → `deletePost(id)`.
-- **Discussions tab**: `listDiscussions({ answered, page, limit: 10 })` with answered filter (All/Answered/Open); title/author/date, tag badges, reply count, status badge, last activity; mark answered/reopen IconButton → `setDiscussionAnswered(id, boolean)`; delete IconButton → `deleteDiscussion(id)`.
+- **Posts tab**: `listAdminPosts({ status, page, limit: 10 })` (admin-only endpoint incl. drafts) with status filter (All/Published/Draft); title/slug, author, status badge (Featured/Staff pick/Published/Draft), tag badges, published date; edit IconButton opens a Dialog (title, dek, Markdown body, status selector, featured/staff-pick switches, comma-separated tags) → `updatePost(id, body)`; delete IconButton → `deletePost(id)`.
+- **Discussions tab**: `listDiscussions({ answered, page, limit: 10 })` with answered filter (All/Answered/Open); title/author/date, tag badges, reply count, status badge, last activity; edit IconButton opens a Dialog (title) → `updateDiscussion(id, { title })`; mark answered/reopen IconButton → `setDiscussionAnswered(id, boolean)`; delete IconButton → `deleteDiscussion(id)`.
+- **Tags tab**: `listTags({ page, limit: 10 })`; label/slug, description, post count; "New tag" button and per-row edit IconButton open a Dialog (slug — editable only on create, label, description, tone) → `createTag` / `updateTag(slug, body)`; delete IconButton → `deleteTag(slug)`.
 - **Images tab**: `listImages({ status, page, limit: 10 })` with status filter (All/Completed/Pending/Failed/Expired); storage path, purpose/mime, size, status badge, uploaded date; delete IconButton → `deleteImage(id)`.
 - **Audit log tab**: paginated `listAuditEvents({ page, limit: 10 })`; time, action, entity, actor, IP columns.
 - Every tab handles loading, error banner, and empty states; mutations show toasts and refresh local state.

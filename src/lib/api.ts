@@ -328,6 +328,34 @@ export function searchTags(params: {
   return api.get<{ data: any[]; meta: any }>(`/tags/search?${qs}`);
 }
 
+export type TagItem = {
+  slug: string;
+  label: string;
+  description: string | null;
+  tone: string;
+  postCount: number;
+};
+
+export function createTag(body: {
+  slug: string;
+  label: string;
+  description?: string;
+  tone?: string;
+}) {
+  return api.post<TagItem>("/tags", body);
+}
+
+export function updateTag(
+  slug: string,
+  body: { label?: string; description?: string | null; tone?: string },
+) {
+  return api.patch<TagItem>(`/tags/${encodeURIComponent(slug)}`, body);
+}
+
+export function deleteTag(slug: string) {
+  return api.del<unknown>(`/tags/${encodeURIComponent(slug)}`);
+}
+
 // ---------------------------------------------------------------------------
 // Profiles
 // ---------------------------------------------------------------------------
@@ -692,6 +720,13 @@ export function deleteDiscussion(id: string) {
 
 export function setDiscussionAnswered(id: string, isAnswered: boolean) {
   return api.patch<DiscussionItem>(`/discussions/${encodeURIComponent(id)}`, { isAnswered });
+}
+
+export function updateDiscussion(
+  id: string,
+  body: { title?: string; isAnswered?: boolean },
+) {
+  return api.patch<DiscussionItem>(`/discussions/${encodeURIComponent(id)}`, body);
 }
 
 // ---------------------------------------------------------------------------
