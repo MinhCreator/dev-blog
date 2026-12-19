@@ -45,7 +45,7 @@ Setup CSS is imported in `src/app/globals.css`: Tailwind layers plus `@astryxdes
 | `/discussions` | `src/app/discussions/page.tsx` | Client | `listDiscussions`, `createDiscussion` |
 | `/discussions/[id]` | `src/app/discussions/[id]/page.tsx` | Client | `getDiscussion`, `createDiscussionReply` |
 | `/settings` | `src/app/settings/settings-client.tsx` | Client | `updateMe`, avatar upload helpers, `logout` |
-| `/admin` | `src/app/admin/admin-client.tsx` | Client, admin-gated UI | `getAdminStats`, `listAuditEvents`, `listUsers`, `updateUser`, `revokeUserSessions` |
+| `/admin` | `src/app/admin/admin-client.tsx` | Client, admin-gated UI, tabbed (Overview/Users/Posts/Discussions/Images/Audit) | `getAdminStats`, `listUsers`, `updateUser`, `revokeUserSessions`, `listAdminPosts`, `deletePost`, `listDiscussions`, `setDiscussionAnswered`, `deleteDiscussion`, `listImages`, `deleteImage`, `listAuditEvents` |
 | `/api/proxy/[...path]` | `src/app/api/proxy/[...path]/route.ts` | Route Handler | Forwards to `BACKEND_URL` |
 
 Server-rendered routes fetch directly from `BACKEND_URL` through `src/lib/api.ts` (relative URLs cannot be fetched on the server). `post/[slug]` and `profile/[handle]` explicitly opt out of instant navigation with `export const instant = false`.

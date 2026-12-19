@@ -66,6 +66,10 @@ There is no frontend test suite currently. Use `bun lint` and `bunx tsc --noEmit
 
 Add new backend calls to `src/lib/api.ts` instead of ad-hoc `fetch` in components. Browser code uses the same-origin proxy automatically via `getBaseUrl`; server code uses `BACKEND_URL`. If you add an endpoint that returns binary or redirects, account for the proxy's manual redirect and header stripping in `src/app/api/proxy/[...path]/route.ts`.
 
+## Data seeding
+
+`db-seeding/` holds a standalone Python seeder for the Supabase Postgres database (idempotent: upserts users by email, tags/posts by slug). Setup and usage in `db-seeding/README.md`; the backend's own JS seeder (`blog-backend/prisma/seed.js`, `bun seed`) remains the primary path.
+
 ## Docs maintenance
 
 - `README.md`: project overview, features, commands, environment, deployment.

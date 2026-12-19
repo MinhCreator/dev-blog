@@ -40,6 +40,7 @@ Paths are relative to the base URL.
 | Function | Method & path | Parameters / notes |
 |---|---|---|
 | `listPosts(params)` | `GET /posts` | optional `tag`, `author`, `status`, `sort`, `page`, `limit`; returns `{ data, meta }` |
+| `listAdminPosts(params)` | `GET /posts/admin/all` | admin-only, includes drafts; optional `status`, `author`, `tag`, `page`, `limit` |
 | `getPost(slug)` | `GET /posts/:slug` | URL-encoded slug |
 | `createPost(body)` | `POST /posts` | body forwarded as-is |
 | `updatePost(id, body)` | `PATCH /posts/:id` | |
@@ -88,6 +89,8 @@ Paths are relative to the base URL.
 |---|---|---|
 | `presignImage({ purpose, contentType, sizeBytes, entityType?, entityId?, width?, height? })` | `POST /uploads/images/presign` | returns `PresignedImage` |
 | `confirmImage(id)` | `POST /uploads/images/:id/confirm` | marks upload complete |
+| `listImages({ purpose?, status?, page?, limit? })` | `GET /uploads/images` | paginated `{ data: ImageItem[], meta }`; admin dashboard image management |
+| `deleteImage(id)` | `DELETE /uploads/images/:id` | uploader or ADMIN; marks upload FAILED, deletes object |
 | `getImageContentUrl(id)` | `GET /uploads/images/:id/content` | expects `302`/2xx with `Location`; manually resolves redirect |
 
 Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type`, confirm, then persist reference. See `docs/architecture.md` for per-surface persistence.
@@ -101,6 +104,8 @@ Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type
 | `createDiscussion({ title, tagSlugs })` | `POST /discussions` |
 | `createDiscussionReply(id, { body })` | `POST /discussions/:id/replies` |
 | `searchDiscussions({ q, page?, limit? })` | `GET /discussions/search` |
+| `deleteDiscussion(id)` | `DELETE /discussions/:id` | author or ADMIN; 204 |
+| `setDiscussionAnswered(id, isAnswered)` | `PATCH /discussions/:id` | author or ADMIN; toggles answered flag |
 
 ### Notifications
 
@@ -118,6 +123,8 @@ Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type
 - `Comment`: recursive interface with `replies: Comment[]`.
 - `PresignedImage`: upload intent fields including `id`, `uploadUrl`, `storagePath`, `expiresIn`, `headers`.
 - `AdminUser`, `AdminStats`, `AuditEvent`: admin dashboard API shapes.
+- `DiscussionItem`: discussion thread shape used by the admin dashboard (`id`, `title`, `author`, `tagSlugs`, `replies`, `isAnswered`, `activity`, timestamps, `isAuthor`).
+- `ImageItem`: uploaded image record shape used by the admin dashboard (`id`, `uploadedById`, `purpose`, `entityType`, `entityId`, `mime`, `sizeBytes`, `storagePath`, `publicUrl`, `status`, `expiresAt`, `confirmedAt`, `createdAt`).
 - `NotificationItem`: notification UI shape (`id`, `actor`, `action`, `target`, `href`, `time`, `isUnread`); the shell maps backend fields into it.
 
 ## Proxy behavior

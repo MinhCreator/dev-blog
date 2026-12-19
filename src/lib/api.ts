@@ -379,6 +379,41 @@ export type AdminUser = {
   following: number;
 };
 
+export type DiscussionItem = {
+  id: string;
+  title: string;
+  authorId: string;
+  author: {
+    id: string;
+    name: string | null;
+    handle: string | null;
+    avatarUrl: string | null;
+  } | null;
+  tagSlugs: string[];
+  replies: number;
+  isAnswered: boolean;
+  activity: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isAuthor: boolean;
+};
+
+export type ImageItem = {
+  id: string;
+  uploadedById: string;
+  purpose: string;
+  entityType: string | null;
+  entityId: string | null;
+  mime: string;
+  sizeBytes: number;
+  storagePath: string;
+  publicUrl: string | null;
+  status: string;
+  expiresAt: string;
+  confirmedAt: string | null;
+  createdAt: string;
+};
+
 export type AdminStats = {
   users: {
     total: number;
@@ -438,6 +473,26 @@ export function revokeUserSessions(id: string) {
 
 export function getAdminStats() {
   return api.get<AdminStats>("/admin/stats");
+}
+
+/** Admin-only listing across all posts (including drafts). */
+export function listAdminPosts(params?: {
+  status?: string;
+  author?: string;
+  tag?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.author) qs.set("author", params.author);
+  if (params?.tag) qs.set("tag", params.tag);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString()
+    ? `/posts/admin/all?${qs}`
+    : "/posts/admin/all";
+  return api.get<{ data: Post[]; meta: { total: number; page: number; limit: number; pages: number } }>(path);
 }
 
 export function listAuditEvents(params?: {
@@ -537,6 +592,28 @@ export function confirmImage(id: string) {
   );
 }
 
+export function listImages(params?: {
+  purpose?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.purpose) qs.set("purpose", params.purpose);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const path = qs.toString() ? `/uploads/images?${qs}` : "/uploads/images";
+  return api.get<{
+    data: ImageItem[];
+    meta: { total: number; page: number; limit: number; pages: number };
+  }>(path);
+}
+
+export function deleteImage(id: string) {
+  return api.del<unknown>(`/uploads/images/${encodeURIComponent(id)}`);
+}
+
 /** Resolves the presigned GET (content) URL for a completed upload. Follows the 302 redirect. */
 export async function getImageContentUrl(id: string): Promise<string> {
   const res = await fetch(
@@ -607,6 +684,14 @@ export function searchDiscussions(params: {
   if (params.page) qs.set("page", String(params.page));
   if (params.limit) qs.set("limit", String(params.limit));
   return api.get<{ data: any[]; meta: any }>(`/discussions/search?${qs}`);
+}
+
+export function deleteDiscussion(id: string) {
+  return api.del<unknown>(`/discussions/${encodeURIComponent(id)}`);
+}
+
+export function setDiscussionAnswered(id: string, isAnswered: boolean) {
+  return api.patch<DiscussionItem>(`/discussions/${encodeURIComponent(id)}`, { isAnswered });
 }
 
 // ---------------------------------------------------------------------------

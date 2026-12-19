@@ -81,9 +81,14 @@ Implementation map for every user-facing surface.
 ## Admin (`/admin`)
 
 - Client-side gates: loading state; signed-out prompt opening the sign-in dialog; non-admin message showing the account role; only `user.role === "ADMIN"` renders `AdminDashboard`.
-- Dashboard loads `getAdminStats()` + `listAuditEvents({ limit: 10 })` and a paginated user table (`listUsers({ search, page, limit: 10 })`).
-- Users table: display name, email/handle, role selector (`ADMIN`, `MANAGER`, `VIEWER`, `AUTHOR`) → `updateUser(id, { role })`; active switch → `updateUser(id, { isActive })`; revoke sessions button → `revokeUserSessions(id)`; protects current admin from self-demotion/deactivation where the table disables those controls.
-- Audit table: latest events with action/entity/timestamp details; error banner + retry handling.
+- Tabbed layout (`TabList`/`Tab`): Overview, Users, Posts, Discussions, Images, Audit log. Each tab loads its data independently; shared `PaginationControls` component for paging.
+- **Overview**: stat tiles from `getAdminStats()` (users, administrators, published posts, comments, discussions, tags) with icons.
+- **Users tab**: paginated `listUsers({ search, page, limit: 10 })` with debounced search; display name, email/handle, role selector → `updateUser(id, { role })`; active switch → `updateUser(id, { isActive })`; revoke sessions IconButton → `revokeUserSessions(id)`; protects current admin from self-demotion/deactivation.
+- **Posts tab**: `listAdminPosts({ status, page, limit: 10 })` (admin-only endpoint incl. drafts) with status filter (All/Published/Draft); title/slug, author, status badge (Featured/Staff pick/Published/Draft), tag badges, published date, delete IconButton → `deletePost(id)`.
+- **Discussions tab**: `listDiscussions({ answered, page, limit: 10 })` with answered filter (All/Answered/Open); title/author/date, tag badges, reply count, status badge, last activity; mark answered/reopen IconButton → `setDiscussionAnswered(id, boolean)`; delete IconButton → `deleteDiscussion(id)`.
+- **Images tab**: `listImages({ status, page, limit: 10 })` with status filter (All/Completed/Pending/Failed/Expired); storage path, purpose/mime, size, status badge, uploaded date; delete IconButton → `deleteImage(id)`.
+- **Audit log tab**: paginated `listAuditEvents({ page, limit: 10 })`; time, action, entity, actor, IP columns.
+- Every tab handles loading, error banner, and empty states; mutations show toasts and refresh local state.
 - Backend enforces authorization; frontend checks are convenience only.
 
 ## Cross-cutting behavior
