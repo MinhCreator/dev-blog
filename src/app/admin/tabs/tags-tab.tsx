@@ -9,24 +9,38 @@ import {
   Heading,
   Icon,
   IconButton,
+  StackItem,
   Table,
   Text,
   TextInput,
   VStack,
 } from "@astryxdesign/core";
+import { useImperativeAlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { useToast } from "@astryxdesign/core/Toast";
+import {
+  useTableSelection,
+  useTableSelectionState,
+  type TableColumn,
+} from "@astryxdesign/core/Table";
+import { useBannerError, useBannerSuccess } from "@/components/banner-popups";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
+  bulkDeleteTags,
   createTag,
   deleteTag,
   listTags,
   updateTag,
   type TagItem,
 } from "@/lib/api";
-import { PAGE_SIZE, PaginationControls } from "./helpers";
+import {
+  ActionTooltip,
+  BulkDeleteBar,
+  PAGE_SIZE,
+  PaginationControls,
+  SearchInput,
+  useDebouncedValue,
+} from "./helpers";
 
 type TagEditForm = {
   slug: string;
@@ -37,19 +51,37 @@ type TagEditForm = {
 };
 
 export function TagsTab() {
-  const showToast = useToast();
+  const showSuccess = useBannerSuccess();
+  const showError = useBannerError();
   const [tags, setTags] = useState<TagItem[]>([]);
   const [meta, setMeta] = useState({ total: 0, pages: 1 });
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [editingTag, setEditingTag] = useState<TagEditForm | null>(null);
   const [isSavingTag, setIsSavingTag] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const confirmDialog = useImperativeAlertDialog();
+
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const { selectionConfig, selectionState } = useTableSelectionState<TagItem>({
+    data: tags,
+    idKey: "slug",
+    selectedKeys,
+    setSelectedKeys,
+  });
+  const selectionPlugin = useTableSelection<TagItem>(selectionConfig);
 
   const loadTags = useCallback(async () => {
     try {
-      const { data, meta: nextMeta } = await listTags({ page, limit: PAGE_SIZE });
+      const { data, meta: nextMeta } = await listTags({
+        q: debouncedSearch.trim() || undefined,
+        page,
+        limit: PAGE_SIZE,
+      });
       setTags(data as TagItem[]);
       setMeta({ total: nextMeta.total, pages: nextMeta.pages ?? 1 });
       setError(null);
@@ -58,7 +90,8 @@ export function TagsTab() {
     } finally {
       setIsLoading(false);
     }
-  }, [page]);
+  }, [debouncedSearch, page]);
+
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -84,7 +117,7 @@ export function TagsTab() {
   const saveTag = async () => {
     if (!editingTag) return;
     if (!editingTag.slug.trim() || !editingTag.label.trim()) {
-      showToast({ type: "error", body: "Slug and label are required" });
+      showError("Validation failed", "Slug and label are required");
       return;
     }
     setIsSavingTag(true);
@@ -98,7 +131,7 @@ export function TagsTab() {
         setTags((current) =>
           current.map((item) => (item.slug === updated.slug ? updated : item)),
         );
-        showToast({ body: `Updated tag "${updated.slug}"` });
+        showSuccess(`Updated tag "${updated.slug}"`);
       } else {
         const created = await createTag({
           slug: editingTag.slug.trim(),
@@ -107,33 +140,60 @@ export function TagsTab() {
           tone: editingTag.tone.trim() || "blue",
         });
         setTags((current) => [created, ...current]);
-        showToast({ body: `Created tag "${created.slug}"` });
+        showSuccess(`Created tag "${created.slug}"`);
       }
       setEditingTag(null);
     } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not save tag",
-      });
+      showError("Could not save tag", err instanceof Error ? err.message : undefined);
     } finally {
       setIsSavingTag(false);
     }
   };
 
+  const bulkDeleteSelected = () => {
+    const slugs = [...selectedKeys];
+    if (slugs.length === 0) return;
+    confirmDialog.show({
+      title: `Delete ${slugs.length} ${slugs.length === 1 ? "tag" : "tags"}?`,
+      description: "Posts tagged with these tags will keep the tag reference. This action cannot be undone.",
+      actionLabel: "Delete",
+      onAction: async () => {
+        setIsBulkDeleting(true);
+        try {
+          await bulkDeleteTags(slugs);
+          setTags((current) => current.filter((item) => !slugs.includes(item.slug)));
+          showSuccess(`Deleted ${slugs.length} ${slugs.length === 1 ? "tag" : "tags"}`);
+          setSelectedKeys(new Set());
+          void loadTags();
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not delete tags", err instanceof Error ? err.message : undefined);
+        } finally {
+          setIsBulkDeleting(false);
+        }
+      },
+    });
+  };
+
   const removeTag = async (tag: TagItem) => {
-    setBusySlug(tag.slug);
-    try {
-      await deleteTag(tag.slug);
-      setTags((current) => current.filter((item) => item.slug !== tag.slug));
-      showToast({ body: `Deleted tag "${tag.slug}"` });
-    } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not delete tag",
-      });
-    } finally {
-      setBusySlug(null);
-    }
+    confirmDialog.show({
+      title: `Delete tag "${tag.slug}"?`,
+      description: "Posts tagged with this tag will keep the tag reference. This action cannot be undone.",
+      actionLabel: "Delete",
+      onAction: async () => {
+        setBusySlug(tag.slug);
+        try {
+          await deleteTag(tag.slug);
+          setTags((current) => current.filter((item) => item.slug !== tag.slug));
+          showSuccess(`Deleted tag "${tag.slug}"`);
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not delete tag", err instanceof Error ? err.message : undefined);
+        } finally {
+          setBusySlug(null);
+        }
+      },
+    });
   };
 
   const columns: TableColumn<TagItem>[] = [
@@ -176,22 +236,26 @@ export function TagsTab() {
       align: "end",
       renderCell: (row) => (
         <HStack gap={1} vAlign="center" justify="end">
-          <IconButton
-            label={`Edit ${row.slug}`}
-            icon={<Icon icon={Pencil} size="sm" />}
-            variant="ghost"
-            size="sm"
-            isDisabled={busySlug === row.slug}
-            onClick={() => openEditTag(row)}
-          />
-          <IconButton
-            label={`Delete ${row.slug}`}
-            icon={<Icon icon={Trash2} size="sm" />}
-            variant="ghost"
-            size="sm"
-            isDisabled={busySlug === row.slug}
-            onClick={() => void removeTag(row)}
-          />
+          <ActionTooltip label={`Edit "${row.slug}"`}>
+            <IconButton
+              label={`Edit ${row.slug}`}
+              icon={<Icon icon={Pencil} size="sm" />}
+              variant="ghost"
+              size="sm"
+              isDisabled={busySlug === row.slug}
+              onClick={() => openEditTag(row)}
+            />
+          </ActionTooltip>
+          <ActionTooltip label={`Delete "${row.slug}"`}>
+            <IconButton
+              label={`Delete ${row.slug}`}
+              icon={<Icon icon={Trash2} size="sm" />}
+              variant="ghost"
+              size="sm"
+              isDisabled={busySlug === row.slug}
+              onClick={() => void removeTag(row)}
+            />
+          </ActionTooltip>
         </HStack>
       ),
     },
@@ -203,6 +267,17 @@ export function TagsTab() {
         <Heading level={2} className="text-lg tracking-tight">
           Tags
         </Heading>
+        <StackItem className="w-full max-w-xs">
+          <SearchInput
+            label="Search tags"
+            placeholder="Search slug, label, description…"
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+        </StackItem>
         <Button
           label="New tag"
           size="sm"
@@ -213,6 +288,13 @@ export function TagsTab() {
       {error ? (
         <Banner status="error" title="Could not load tags" description={error} />
       ) : null}
+      <BulkDeleteBar
+        selectedCount={selectionState.selectedCount}
+        unit="tag"
+        isDeleting={isBulkDeleting}
+        onDelete={bulkDeleteSelected}
+        onClear={selectionState.clearSelection}
+      />
       <Card padding={0}>
         <Table
           data={tags}
@@ -220,6 +302,7 @@ export function TagsTab() {
           idKey="slug"
           density="compact"
           hasHover
+          plugins={{ selection: selectionPlugin }}
           emptyState={
             <Text type="supporting" color="secondary">
               {isLoading ? "Loading tags…" : "No tags yet."}
@@ -234,6 +317,7 @@ export function TagsTab() {
         unit="tag"
         onChange={setPage}
       />
+      {confirmDialog.element}
 
       {editingTag ? (
         <Dialog

@@ -5,6 +5,7 @@ import "@uiw/react-markdown-preview/markdown.css";
 import "./globals.css";
 import { AppTheme } from "@/components/theme-provider";
 import { AppLinkProvider } from "@/components/link-provider";
+import { BannerPopupProvider } from "@/components/banner-popups";
 import { SessionProvider, FollowProvider } from "@/components/session";
 import { SiteShell } from "@/components/site-shell";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
@@ -51,14 +52,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh">
         <AppTheme>
           <AppLinkProvider>
-            <SessionProvider>
-              <FollowProvider>
-                <Suspense fallback={<ShellSkeleton />}>
-                  <SiteShell>{children}</SiteShell>
-                  <ToastViewport />
-                </Suspense>
-              </FollowProvider>
-            </SessionProvider>
+            <BannerPopupProvider>
+              <SessionProvider>
+                <FollowProvider>
+                  <Suspense fallback={<ShellSkeleton />}>
+                    <SiteShell>{children}</SiteShell>
+                    <ToastViewport />
+                  </Suspense>
+                </FollowProvider>
+              </SessionProvider>
+            </BannerPopupProvider>
           </AppLinkProvider>
         </AppTheme>
       </body>

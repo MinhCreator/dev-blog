@@ -17,12 +17,18 @@ import {
   VStack,
 } from "@astryxdesign/core";
 import { Badge } from "@astryxdesign/core/Badge";
+import { useImperativeAlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { useToast } from "@astryxdesign/core/Toast";
+import {
+  useTableSelection,
+  useTableSelectionState,
+  type TableColumn,
+} from "@astryxdesign/core/Table";
+import { useBannerError, useBannerSuccess } from "@/components/banner-popups";
 import { Pencil, ShieldCheck, ShieldX, Trash2 } from "lucide-react";
 import {
+  bulkDeleteDiscussions,
   deleteDiscussion,
   listDiscussions,
   setDiscussionAnswered,
@@ -30,16 +36,23 @@ import {
   type DiscussionItem,
 } from "@/lib/api";
 import {
+  ActionTooltip,
+  BulkDeleteBar,
   PAGE_SIZE,
   PaginationControls,
+  SearchInput,
   formatTimestamp,
+  useDebouncedValue,
 } from "./helpers";
 
 export function DiscussionsTab() {
-  const showToast = useToast();
+  const showSuccess = useBannerSuccess();
+  const showError = useBannerError();
   const [discussions, setDiscussions] = useState<DiscussionItem[]>([]);
   const [meta, setMeta] = useState({ total: 0, pages: 1 });
   const [answeredFilter, setAnsweredFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,13 +60,26 @@ export function DiscussionsTab() {
   const [editingDiscussion, setEditingDiscussion] = useState<{
     id: string;
     title: string;
+    tagsText: string;
   } | null>(null);
   const [isSavingDiscussion, setIsSavingDiscussion] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const confirmDialog = useImperativeAlertDialog();
+
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const { selectionConfig, selectionState } = useTableSelectionState<DiscussionItem>({
+    data: discussions,
+    idKey: "id",
+    selectedKeys,
+    setSelectedKeys,
+  });
+  const selectionPlugin = useTableSelection<DiscussionItem>(selectionConfig);
 
   const loadDiscussions = useCallback(async () => {
     try {
       const { data, meta: nextMeta } = await listDiscussions({
         answered: answeredFilter || undefined,
+        q: debouncedSearch.trim() || undefined,
         page,
         limit: PAGE_SIZE,
       });
@@ -67,7 +93,8 @@ export function DiscussionsTab() {
     } finally {
       setIsLoading(false);
     }
-  }, [answeredFilter, page]);
+  }, [answeredFilter, debouncedSearch, page]);
+
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -88,63 +115,100 @@ export function DiscussionsTab() {
           item.id === discussion.id ? { ...item, isAnswered: updated.isAnswered } : item,
         ),
       );
-      showToast({
-        body: updated.isAnswered
+      showSuccess(
+        updated.isAnswered
           ? `Marked "${discussion.title}" as answered`
           : `Reopened "${discussion.title}"`,
-      });
+      );
     } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not update discussion",
-      });
+      showError("Could not update discussion", err instanceof Error ? err.message : undefined);
     } finally {
       setBusyId(null);
     }
   };
 
+  const bulkDeleteSelected = () => {
+    const ids = [...selectedKeys];
+    if (ids.length === 0) return;
+    confirmDialog.show({
+      title: `Delete ${ids.length} ${ids.length === 1 ? "discussion" : "discussions"}?`,
+      description: "All replies will be removed too. This action cannot be undone.",
+      actionLabel: "Delete",
+      onAction: async () => {
+        setIsBulkDeleting(true);
+        try {
+          await bulkDeleteDiscussions(ids);
+          setDiscussions((current) => current.filter((item) => !ids.includes(item.id)));
+          showSuccess(`Deleted ${ids.length} ${ids.length === 1 ? "discussion" : "discussions"}`);
+          setSelectedKeys(new Set());
+          void loadDiscussions();
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not delete discussions", err instanceof Error ? err.message : undefined);
+        } finally {
+          setIsBulkDeleting(false);
+        }
+      },
+    });
+  };
+
   const removeDiscussion = async (discussion: DiscussionItem) => {
-    setBusyId(discussion.id);
-    try {
-      await deleteDiscussion(discussion.id);
-      setDiscussions((current) =>
-        current.filter((item) => item.id !== discussion.id),
-      );
-      showToast({ body: `Deleted "${discussion.title}"` });
-    } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not delete discussion",
-      });
-    } finally {
-      setBusyId(null);
-    }
+    confirmDialog.show({
+      title: `Delete "${discussion.title}"?`,
+      description: "All replies will be removed too. This action cannot be undone.",
+      actionLabel: "Delete",
+      onAction: async () => {
+        setBusyId(discussion.id);
+        try {
+          await deleteDiscussion(discussion.id);
+          setDiscussions((current) =>
+            current.filter((item) => item.id !== discussion.id),
+          );
+          showSuccess(`Deleted "${discussion.title}"`);
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not delete discussion", err instanceof Error ? err.message : undefined);
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
   const saveDiscussion = async () => {
     if (!editingDiscussion) return;
     const title = editingDiscussion.title.trim();
     if (!title) {
-      showToast({ type: "error", body: "Title is required" });
+      showError("Validation failed", "Title is required");
       return;
     }
     setIsSavingDiscussion(true);
     try {
-      const updated = await updateDiscussion(editingDiscussion.id, { title });
+      const tagSlugs = editingDiscussion.tagsText
+        .split(",")
+        .map((tag) => tag.trim().toLowerCase())
+        .filter(Boolean)
+        .slice(0, 5);
+      const updated = await updateDiscussion(editingDiscussion.id, {
+        title,
+        tagSlugs,
+      });
       setDiscussions((current) =>
         current.map((item) =>
           item.id === updated.id
-            ? { ...item, title: updated.title, updatedAt: updated.updatedAt }
+            ? {
+                ...item,
+                title: updated.title,
+                tagSlugs: updated.tagSlugs,
+                updatedAt: updated.updatedAt,
+              }
             : item,
         ),
       );
-      showToast({ body: `Updated "${updated.title}"` });
+      showSuccess(`Updated "${updated.title}"`);
       setEditingDiscussion(null);
     } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not update discussion",
-      });
+      showError("Could not update discussion", err instanceof Error ? err.message : undefined);
     } finally {
       setIsSavingDiscussion(false);
     }
@@ -217,34 +281,46 @@ export function DiscussionsTab() {
       align: "end",
       renderCell: (row) => (
         <HStack gap={1} vAlign="center" justify="end">
-          <IconButton
-            label={`Edit ${row.title}`}
-            icon={<Icon icon={Pencil} size="sm" />}
-            variant="ghost"
-            size="sm"
-            isDisabled={busyId === row.id}
-            onClick={() =>
-              setEditingDiscussion({ id: row.id, title: row.title })
-            }
-          />
-          <IconButton
-            label={row.isAnswered ? `Reopen ${row.title}` : `Mark ${row.title} answered`}
-            icon={
-              <Icon icon={row.isAnswered ? ShieldX : ShieldCheck} size="sm" />
-            }
-            variant="ghost"
-            size="sm"
-            isDisabled={busyId === row.id}
-            onClick={() => void toggleAnswered(row)}
-          />
-          <IconButton
-            label={`Delete ${row.title}`}
-            icon={<Icon icon={Trash2} size="sm" />}
-            variant="ghost"
-            size="sm"
-            isDisabled={busyId === row.id}
-            onClick={() => void removeDiscussion(row)}
-          />
+          <ActionTooltip label={`Edit "${row.title}"`}>
+            <IconButton
+              label={`Edit ${row.title}`}
+              icon={<Icon icon={Pencil} size="sm" />}
+              variant="ghost"
+              size="sm"
+              isDisabled={busyId === row.id}
+              onClick={() =>
+                setEditingDiscussion({
+                  id: row.id,
+                  title: row.title,
+                  tagsText: row.tagSlugs.join(", "),
+                })
+              }
+            />
+          </ActionTooltip>
+          <ActionTooltip
+            label={row.isAnswered ? `Reopen "${row.title}"` : `Mark "${row.title}" answered`}
+          >
+            <IconButton
+              label={row.isAnswered ? `Reopen ${row.title}` : `Mark ${row.title} answered`}
+              icon={
+                <Icon icon={row.isAnswered ? ShieldX : ShieldCheck} size="sm" />
+              }
+              variant="ghost"
+              size="sm"
+              isDisabled={busyId === row.id}
+              onClick={() => void toggleAnswered(row)}
+            />
+          </ActionTooltip>
+          <ActionTooltip label={`Delete "${row.title}"`}>
+            <IconButton
+              label={`Delete ${row.title}`}
+              icon={<Icon icon={Trash2} size="sm" />}
+              variant="ghost"
+              size="sm"
+              isDisabled={busyId === row.id}
+              onClick={() => void removeDiscussion(row)}
+            />
+          </ActionTooltip>
         </HStack>
       ),
     },
@@ -256,6 +332,17 @@ export function DiscussionsTab() {
         <Heading level={2} className="text-lg tracking-tight">
           Discussions
         </Heading>
+        <StackItem className="w-full max-w-xs">
+          <SearchInput
+            label="Search discussions"
+            placeholder="Search title, tag, author…"
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+        </StackItem>
         <StackItem className="w-full max-w-48">
           <Selector
             label="Filter by answered status"
@@ -281,6 +368,13 @@ export function DiscussionsTab() {
           description={error}
         />
       ) : null}
+      <BulkDeleteBar
+        selectedCount={selectionState.selectedCount}
+        unit="discussion"
+        isDeleting={isBulkDeleting}
+        onDelete={bulkDeleteSelected}
+        onClear={selectionState.clearSelection}
+      />
       <Card padding={0}>
         <Table
           data={discussions}
@@ -288,6 +382,7 @@ export function DiscussionsTab() {
           idKey="id"
           density="compact"
           hasHover
+          plugins={{ selection: selectionPlugin }}
           emptyState={
             <Text type="supporting" color="secondary">
               {isLoading ? "Loading discussions…" : "No discussions match this filter."}
@@ -302,6 +397,7 @@ export function DiscussionsTab() {
         unit="discussion"
         onChange={setPage}
       />
+      {confirmDialog.element}
 
       {editingDiscussion ? (
         <Dialog
@@ -330,6 +426,16 @@ export function DiscussionsTab() {
                     onChange={(value) =>
                       setEditingDiscussion((current) =>
                         current ? { ...current, title: value } : current,
+                      )
+                    }
+                  />
+                  <TextInput
+                    label="Tags (comma separated, max 5)"
+                    size="sm"
+                    value={editingDiscussion.tagsText}
+                    onChange={(value) =>
+                      setEditingDiscussion((current) =>
+                        current ? { ...current, tagsText: value } : current,
                       )
                     }
                   />

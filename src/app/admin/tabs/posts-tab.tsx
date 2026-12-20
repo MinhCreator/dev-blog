@@ -18,24 +18,34 @@ import {
   VStack,
 } from "@astryxdesign/core";
 import { Badge } from "@astryxdesign/core/Badge";
+import { useImperativeAlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
-import type { TableColumn } from "@astryxdesign/core/Table";
+import {
+  useTableSelection,
+  useTableSelectionState,
+  type TableColumn,
+} from "@astryxdesign/core/Table";
 import { TextArea } from "@astryxdesign/core/TextArea";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useBannerError, useBannerSuccess } from "@/components/banner-popups";
 import { Pencil, Trash2 } from "lucide-react";
 import {
+  bulkDeletePosts,
   deletePost,
   listAdminPosts,
   updatePost,
   type Post,
 } from "@/lib/api";
 import {
+  ActionTooltip,
+  BulkDeleteBar,
   PAGE_SIZE,
   POST_STATUS_OPTIONS,
   PaginationControls,
+  SearchInput,
   authorName,
   formatTimestamp,
+  useDebouncedValue,
 } from "./helpers";
 
 type PostEditForm = {
@@ -50,21 +60,40 @@ type PostEditForm = {
 };
 
 export function PostsTab() {
-  const showToast = useToast();
+  const showSuccess = useBannerSuccess();
+  const showError = useBannerError();
   const [posts, setPosts] = useState<Post[]>([]);
   const [meta, setMeta] = useState({ total: 0, pages: 1 });
   const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyPostId, setBusyPostId] = useState<string | null>(null);
   const [editingPost, setEditingPost] = useState<PostEditForm | null>(null);
   const [isSavingPost, setIsSavingPost] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const confirmDialog = useImperativeAlertDialog();
+
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const { selectionConfig, selectionState } = useTableSelectionState<Post>({
+    data: posts,
+    idKey: (post) => post.id ?? "",
+    selectedKeys,
+    setSelectedKeys,
+  });
+  // ponytail: config is typed for Post & { id: string }; the plugin is
+  // generic over the row type, so this cast is safe at runtime.
+  const selectionPlugin = useTableSelection<Post>(
+    selectionConfig as unknown as Parameters<typeof useTableSelection<Post>>[0],
+  );
 
   const loadPosts = useCallback(async () => {
     try {
       const { data, meta: nextMeta } = await listAdminPosts({
         status: statusFilter || undefined,
+        q: debouncedSearch.trim() || undefined,
         page,
         limit: PAGE_SIZE,
       });
@@ -76,7 +105,8 @@ export function PostsTab() {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, page]);
+  }, [statusFilter, debouncedSearch, page]);
+
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -85,22 +115,53 @@ export function PostsTab() {
     return () => clearTimeout(timer);
   }, [loadPosts]);
 
+  const bulkDeleteSelected = () => {
+    const ids = [...selectedKeys];
+    if (ids.length === 0) return;
+    confirmDialog.show({
+      title: `Delete ${ids.length} ${ids.length === 1 ? "post" : "posts"}?`,
+      description: "This action cannot be undone.",
+      actionLabel: "Delete",
+      onAction: async () => {
+        setIsBulkDeleting(true);
+        try {
+          await bulkDeletePosts(ids);
+          setPosts((current) => current.filter((item) => !ids.includes(item.id ?? "")));
+          showSuccess(`Deleted ${ids.length} ${ids.length === 1 ? "post" : "posts"}`);
+          setSelectedKeys(new Set());
+          void loadPosts();
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not delete posts", err instanceof Error ? err.message : undefined);
+        } finally {
+          setIsBulkDeleting(false);
+        }
+      },
+    });
+  };
+
   const removePost = async (post: Post) => {
     if (!post.id) return;
-    setBusyPostId(post.id);
-    try {
-      await deletePost(post.id);
-      setPosts((current) => current.filter((item) => item.id !== post.id));
-      showToast({ body: `Deleted "${post.title}"` });
-      void loadPosts();
-    } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not delete post",
-      });
-    } finally {
-      setBusyPostId(null);
-    }
+    const postId = post.id;
+    confirmDialog.show({
+      title: `Delete "${post.title}"?`,
+      description: "This action cannot be undone.",
+      actionLabel: "Delete",
+      onAction: async () => {
+        setBusyPostId(postId);
+        try {
+          await deletePost(postId);
+          setPosts((current) => current.filter((item) => item.id !== postId));
+          showSuccess(`Deleted "${post.title}"`);
+          void loadPosts();
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not delete post", err instanceof Error ? err.message : undefined);
+        } finally {
+          setBusyPostId(null);
+        }
+      },
+    });
   };
 
   const openEditPost = (post: Post) => {
@@ -120,7 +181,7 @@ export function PostsTab() {
   const savePost = async () => {
     if (!editingPost) return;
     if (!editingPost.title.trim() || !editingPost.body.trim()) {
-      showToast({ type: "error", body: "Title and body are required" });
+      showError("Validation failed", "Title and body are required");
       return;
     }
     setIsSavingPost(true);
@@ -140,13 +201,10 @@ export function PostsTab() {
       setPosts((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
-      showToast({ body: `Updated "${updated.title}"` });
+      showSuccess(`Updated "${updated.title}"`);
       setEditingPost(null);
     } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not update post",
-      });
+      showError("Could not update post", err instanceof Error ? err.message : undefined);
     } finally {
       setIsSavingPost(false);
     }
@@ -221,22 +279,26 @@ export function PostsTab() {
       align: "end",
       renderCell: (row) => (
         <HStack gap={1} vAlign="center" justify="end">
-          <IconButton
-            label={`Edit ${row.title}`}
-            icon={<Icon icon={Pencil} size="sm" />}
-            variant="ghost"
-            size="sm"
-            isDisabled={busyPostId === row.id}
-            onClick={() => openEditPost(row)}
-          />
-          <IconButton
-            label={`Delete ${row.title}`}
-            icon={<Icon icon={Trash2} size="sm" />}
-            variant="ghost"
-            size="sm"
-            isDisabled={busyPostId === row.id}
-            onClick={() => void removePost(row)}
-          />
+          <ActionTooltip label={`Edit "${row.title}"`}>
+            <IconButton
+              label={`Edit ${row.title}`}
+              icon={<Icon icon={Pencil} size="sm" />}
+              variant="ghost"
+              size="sm"
+              isDisabled={busyPostId === row.id}
+              onClick={() => openEditPost(row)}
+            />
+          </ActionTooltip>
+          <ActionTooltip label={`Delete "${row.title}"`}>
+            <IconButton
+              label={`Delete ${row.title}`}
+              icon={<Icon icon={Trash2} size="sm" />}
+              variant="ghost"
+              size="sm"
+              isDisabled={busyPostId === row.id}
+              onClick={() => void removePost(row)}
+            />
+          </ActionTooltip>
         </HStack>
       ),
     },
@@ -248,6 +310,17 @@ export function PostsTab() {
         <Heading level={2} className="text-lg tracking-tight">
           Posts
         </Heading>
+        <StackItem className="w-full max-w-xs">
+          <SearchInput
+            label="Search posts"
+            placeholder="Search title, slug, author…"
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+        </StackItem>
         <StackItem className="w-full max-w-48">
           <Selector
             label="Filter by status"
@@ -265,6 +338,13 @@ export function PostsTab() {
       {error ? (
         <Banner status="error" title="Could not load posts" description={error} />
       ) : null}
+      <BulkDeleteBar
+        selectedCount={selectionState.selectedCount}
+        unit="post"
+        isDeleting={isBulkDeleting}
+        onDelete={bulkDeleteSelected}
+        onClear={selectionState.clearSelection}
+      />
       <Card padding={0}>
         <Table
           data={posts}
@@ -272,6 +352,7 @@ export function PostsTab() {
           idKey="id"
           density="compact"
           hasHover
+          plugins={{ selection: selectionPlugin }}
           emptyState={
             <Text type="supporting" color="secondary">
               {isLoading ? "Loading posts…" : "No posts match this filter."}
@@ -286,6 +367,7 @@ export function PostsTab() {
         unit="post"
         onChange={setPage}
       />
+      {confirmDialog.element}
 
       {editingPost ? (
         <Dialog

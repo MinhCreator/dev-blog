@@ -4,21 +4,32 @@ import { useEffect, useState } from "react";
 import {
   Banner,
   Card,
+  HStack,
   Heading,
+  StackItem,
   Table,
   Text,
   VStack,
 } from "@astryxdesign/core";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import { listAuditEvents, type AuditEvent } from "@/lib/api";
-import { PAGE_SIZE, PaginationControls, formatTimestamp } from "./helpers";
+import {
+  PAGE_SIZE,
+  PaginationControls,
+  SearchInput,
+  formatTimestamp,
+  useDebouncedValue,
+} from "./helpers";
 
 export function AuditTab() {
   const [audits, setAudits] = useState<AuditEvent[]>([]);
   const [meta, setMeta] = useState({ total: 0, pages: 1 });
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -26,6 +37,7 @@ export function AuditTab() {
       setIsLoading(true);
       try {
         const { data, meta: nextMeta } = await listAuditEvents({
+          action: debouncedSearch.trim() || undefined,
           page,
           limit: PAGE_SIZE,
         });
@@ -44,7 +56,7 @@ export function AuditTab() {
     return () => {
       cancelled = true;
     };
-  }, [page]);
+  }, [debouncedSearch, page]);
 
   const columns: TableColumn<AuditEvent>[] = [
     {
@@ -97,9 +109,22 @@ export function AuditTab() {
 
   return (
     <VStack gap={3} className="min-w-0">
-      <Heading level={2} className="text-lg tracking-tight">
-        Audit log
-      </Heading>
+      <HStack justify="between" vAlign="center" wrap="wrap" gap={3}>
+        <Heading level={2} className="text-lg tracking-tight">
+          Audit log
+        </Heading>
+        <StackItem className="w-full max-w-xs">
+          <SearchInput
+            label="Search audit log"
+            placeholder="Search action…"
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+        </StackItem>
+      </HStack>
       {error ? (
         <Banner status="error" title="Could not load audit log" description={error} />
       ) : null}

@@ -232,6 +232,13 @@ export function deletePost(id: string) {
   return api.del<Post>(`/posts/${id}`);
 }
 
+export function bulkDeletePosts(ids: string[]) {
+  return api.del<{ deleted: number }>("/posts/bulk", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+}
+
 export function togglePostReaction(id: string, type: "LIKE" | "LOVE") {
   return api.post<{ action: string; type: string }>(`/posts/${id}/reactions`, {
     type,
@@ -304,8 +311,13 @@ export function getWeeklyHighlights(limit = 3) {
 // Tags
 // ---------------------------------------------------------------------------
 
-export function listTags(params?: { page?: number; limit?: number }) {
+export function listTags(params?: {
+  page?: number;
+  limit?: number;
+  q?: string;
+}) {
   const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
   if (params?.page) qs.set("page", String(params.page));
   if (params?.limit) qs.set("limit", String(params.limit));
   const path = qs.toString() ? `/tags?${qs}` : "/tags";
@@ -354,6 +366,13 @@ export function updateTag(
 
 export function deleteTag(slug: string) {
   return api.del<unknown>(`/tags/${encodeURIComponent(slug)}`);
+}
+
+export function bulkDeleteTags(slugs: string[]) {
+  return api.del<{ deleted: number }>("/tags/bulk", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slugs }),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -508,6 +527,7 @@ export function listAdminPosts(params?: {
   status?: string;
   author?: string;
   tag?: string;
+  q?: string;
   page?: number;
   limit?: number;
 }) {
@@ -515,6 +535,7 @@ export function listAdminPosts(params?: {
   if (params?.status) qs.set("status", params.status);
   if (params?.author) qs.set("author", params.author);
   if (params?.tag) qs.set("tag", params.tag);
+  if (params?.q) qs.set("q", params.q);
   if (params?.page) qs.set("page", String(params.page));
   if (params?.limit) qs.set("limit", String(params.limit));
   const path = qs.toString()
@@ -623,12 +644,14 @@ export function confirmImage(id: string) {
 export function listImages(params?: {
   purpose?: string;
   status?: string;
+  q?: string;
   page?: number;
   limit?: number;
 }) {
   const qs = new URLSearchParams();
   if (params?.purpose) qs.set("purpose", params.purpose);
   if (params?.status) qs.set("status", params.status);
+  if (params?.q) qs.set("q", params.q);
   if (params?.page) qs.set("page", String(params.page));
   if (params?.limit) qs.set("limit", String(params.limit));
   const path = qs.toString() ? `/uploads/images?${qs}` : "/uploads/images";
@@ -640,6 +663,13 @@ export function listImages(params?: {
 
 export function deleteImage(id: string) {
   return api.del<unknown>(`/uploads/images/${encodeURIComponent(id)}`);
+}
+
+export function bulkDeleteImages(ids: string[]) {
+  return api.del<{ deleted: number }>("/uploads/images/bulk", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
 }
 
 /** Resolves the presigned GET (content) URL for a completed upload. Follows the 302 redirect. */
@@ -678,12 +708,14 @@ export async function getImageContentUrl(id: string): Promise<string> {
 export function listDiscussions(params?: {
   tag?: string;
   answered?: string;
+  q?: string;
   page?: number;
   limit?: number;
 }) {
   const qs = new URLSearchParams();
   if (params?.tag) qs.set("tag", params.tag);
   if (params?.answered) qs.set("answered", params.answered);
+  if (params?.q) qs.set("q", params.q);
   if (params?.page) qs.set("page", String(params.page));
   if (params?.limit) qs.set("limit", String(params.limit));
   const path = qs.toString() ? `/discussions?${qs}` : "/discussions";
@@ -718,13 +750,20 @@ export function deleteDiscussion(id: string) {
   return api.del<unknown>(`/discussions/${encodeURIComponent(id)}`);
 }
 
+export function bulkDeleteDiscussions(ids: string[]) {
+  return api.del<{ deleted: number }>("/discussions/bulk", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+}
+
 export function setDiscussionAnswered(id: string, isAnswered: boolean) {
   return api.patch<DiscussionItem>(`/discussions/${encodeURIComponent(id)}`, { isAnswered });
 }
 
 export function updateDiscussion(
   id: string,
-  body: { title?: string; isAnswered?: boolean },
+  body: { title?: string; isAnswered?: boolean; tagSlugs?: string[] },
 ) {
   return api.patch<DiscussionItem>(`/discussions/${encodeURIComponent(id)}`, body);
 }

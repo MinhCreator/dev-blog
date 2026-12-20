@@ -17,12 +17,14 @@ import {
   VStack,
 } from "@astryxdesign/core";
 import type { TableColumn } from "@astryxdesign/core/Table";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useImperativeAlertDialog } from "@astryxdesign/core/AlertDialog";
+import { useBannerError, useBannerSuccess } from "@/components/banner-popups";
 import { ShieldX } from "lucide-react";
 import { listUsers, revokeUserSessions, updateUser, type AdminUser } from "@/lib/api";
 import {
   PAGE_SIZE,
   ROLE_OPTIONS,
+  ActionTooltip,
   PaginationControls,
   displayName,
   formatTimestamp,
@@ -35,7 +37,8 @@ export function UsersTab({
   currentUserId: string;
   onStatsChange: () => Promise<void>;
 }) {
-  const showToast = useToast();
+  const showSuccess = useBannerSuccess();
+  const showError = useBannerError();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [meta, setMeta] = useState({ total: 0, pages: 1 });
   const [search, setSearch] = useState("");
@@ -77,13 +80,10 @@ export function UsersTab({
       setUsers((current) =>
         current.map((item) => (item.id === target.id ? updated : item)),
       );
-      showToast({ body: `${displayName(target)} is now ${role}` });
+      showSuccess(`${displayName(target)} is now ${role}`);
       void onStatsChange();
     } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not update role",
-      });
+      showError("Could not update role", err instanceof Error ? err.message : undefined);
     } finally {
       setBusyUserId(null);
     }
@@ -96,33 +96,38 @@ export function UsersTab({
       setUsers((current) =>
         current.map((item) => (item.id === target.id ? updated : item)),
       );
-      showToast({
-        body: `${displayName(target)} ${isActive ? "reactivated" : "deactivated"}`,
-      });
+      showSuccess(
+        `${displayName(target)} ${isActive ? "reactivated" : "deactivated"}`,
+      );
       void onStatsChange();
     } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not update account",
-      });
+      showError("Could not update account", err instanceof Error ? err.message : undefined);
     } finally {
       setBusyUserId(null);
     }
   };
 
+  const confirmDialog = useImperativeAlertDialog();
+
   const revokeSessions = async (target: AdminUser) => {
-    setBusyUserId(target.id);
-    try {
-      await revokeUserSessions(target.id);
-      showToast({ body: `Sessions revoked for ${displayName(target)}` });
-    } catch (err) {
-      showToast({
-        type: "error",
-        body: err instanceof Error ? err.message : "Could not revoke sessions",
-      });
-    } finally {
-      setBusyUserId(null);
-    }
+    confirmDialog.show({
+      title: `Revoke sessions for ${displayName(target)}?`,
+      description: "The user will be signed out of all devices.",
+      actionLabel: "Revoke",
+      actionVariant: "secondary",
+      onAction: async () => {
+        setBusyUserId(target.id);
+        try {
+          await revokeUserSessions(target.id);
+          showSuccess(`Sessions revoked for ${displayName(target)}`);
+          confirmDialog.hide();
+        } catch (err) {
+          showError("Could not revoke sessions", err instanceof Error ? err.message : undefined);
+        } finally {
+          setBusyUserId(null);
+        }
+      },
+    });
   };
 
   const userColumns: TableColumn<AdminUser>[] = [
@@ -184,14 +189,16 @@ export function UsersTab({
       header: "Actions",
       align: "end",
       renderCell: (row) => (
-        <IconButton
-          label={`Revoke sessions for ${displayName(row)}`}
-          icon={<Icon icon={ShieldX} size="sm" />}
-          variant="ghost"
-          size="sm"
-          isDisabled={busyUserId === row.id}
-          onClick={() => void revokeSessions(row)}
-        />
+        <ActionTooltip label={`Revoke sessions for ${displayName(row)}`}>
+          <IconButton
+            label={`Revoke sessions for ${displayName(row)}`}
+            icon={<Icon icon={ShieldX} size="sm" />}
+            variant="ghost"
+            size="sm"
+            isDisabled={busyUserId === row.id}
+            onClick={() => void revokeSessions(row)}
+          />
+        </ActionTooltip>
       ),
     },
   ];
@@ -242,6 +249,7 @@ export function UsersTab({
         unit="user"
         onChange={setPage}
       />
+      {confirmDialog.element}
     </VStack>
   );
 }
