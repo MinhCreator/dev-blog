@@ -40,11 +40,12 @@ Paths are relative to the base URL.
 | Function | Method & path | Parameters / notes |
 |---|---|---|
 | `listPosts(params)` | `GET /posts` | optional `tag`, `author`, `status`, `sort`, `page`, `limit`; returns `{ data, meta }` |
-| `listAdminPosts(params)` | `GET /posts/admin/all` | admin-only, includes drafts; optional `status`, `author`, `tag`, `page`, `limit` |
+| `listAdminPosts(params)` | `GET /posts/admin/all` | admin-only, includes drafts; optional `status`, `author`, `tag`, `q` (title/slug/dek/author), `page`, `limit` |
 | `getPost(slug)` | `GET /posts/:slug` | URL-encoded slug |
 | `createPost(body)` | `POST /posts` | body forwarded as-is |
 | `updatePost(id, body)` | `PATCH /posts/:id` | |
 | `deletePost(id)` | `DELETE /posts/:id` | |
+| `bulkDeletePosts(ids)` | `DELETE /posts/bulk` | ADMIN only; body `{ ids }` → `{ deleted }` |
 | `togglePostReaction(id, type)` | `POST /posts/:id/reactions` | `type: "LIKE" \| "LOVE"` |
 | `searchPosts({ q, tag?, sort?, page?, limit? })` | `GET /posts/search` | |
 | `getTrendingTags(limit = 10)` | `GET /posts/trending/tags?limit=` | |
@@ -56,12 +57,13 @@ Paths are relative to the base URL.
 
 | Function | Method & path |
 |---|---|
-| `listTags({ page?, limit? })` | `GET /tags` |
+| `listTags({ page?, limit?, q? })` | `GET /tags` | `q` filters slug/label/description |
 | `getTag(slug)` | `GET /tags/:slug` |
 | `searchTags({ q, page?, limit? })` | `GET /tags/search` |
 | `createTag({ slug, label, description?, tone? })` | `POST /tags` | admin: `post:write`; 409 on duplicate slug |
 | `updateTag(slug, { label?, description?, tone? })` | `PATCH /tags/:slug` | admin: `post:write` |
 | `deleteTag(slug)` | `DELETE /tags/:slug` | admin: `post:write`; 204 |
+| `bulkDeleteTags(slugs)` | `DELETE /tags/bulk` | ADMIN only; body `{ slugs }` → `{ deleted }` |
 
 ### Profiles and users
 
@@ -92,8 +94,9 @@ Paths are relative to the base URL.
 |---|---|---|
 | `presignImage({ purpose, contentType, sizeBytes, entityType?, entityId?, width?, height? })` | `POST /uploads/images/presign` | returns `PresignedImage` |
 | `confirmImage(id)` | `POST /uploads/images/:id/confirm` | marks upload complete |
-| `listImages({ purpose?, status?, page?, limit? })` | `GET /uploads/images` | paginated `{ data: ImageItem[], meta }`; admin dashboard image management |
+| `listImages({ purpose?, status?, q?, page?, limit? })` | `GET /uploads/images` | paginated `{ data: ImageItem[], meta }`; `q` filters storagePath/mime/uploader; admin dashboard image management |
 | `deleteImage(id)` | `DELETE /uploads/images/:id` | uploader or ADMIN; marks upload FAILED, deletes object |
+| `bulkDeleteImages(ids)` | `DELETE /uploads/images/bulk` | ADMIN only; body `{ ids }` → `{ deleted }`; deletes R2 objects and rows |
 | `getImageContentUrl(id)` | `GET /uploads/images/:id/content` | expects `302`/2xx with `Location`; manually resolves redirect |
 
 Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type`, confirm, then persist reference. See `docs/architecture.md` for per-surface persistence.
@@ -102,14 +105,15 @@ Uploads are direct-to-R2: presign, `PUT` bytes to `uploadUrl` with `Content-Type
 
 | Function | Method & path |
 |---|---|
-| `listDiscussions({ tag?, answered?, page?, limit? })` | `GET /discussions` |
+| `listDiscussions({ tag?, answered?, q?, page?, limit? })` | `GET /discussions` | `q` filters title/tagSlugs/author |
 | `getDiscussion(id)` | `GET /discussions/:id` |
 | `createDiscussion({ title, tagSlugs })` | `POST /discussions` |
 | `createDiscussionReply(id, { body })` | `POST /discussions/:id/replies` |
 | `searchDiscussions({ q, page?, limit? })` | `GET /discussions/search` |
 | `deleteDiscussion(id)` | `DELETE /discussions/:id` | author or ADMIN; 204 |
+| `bulkDeleteDiscussions(ids)` | `DELETE /discussions/bulk` | ADMIN only; body `{ ids }` → `{ deleted }`; replies cascade |
 | `setDiscussionAnswered(id, isAnswered)` | `PATCH /discussions/:id` | author or ADMIN; toggles answered flag |
-| `updateDiscussion(id, { title?, isAnswered? })` | `PATCH /discussions/:id` | author or ADMIN; edit title and/or answered flag |
+| `updateDiscussion(id, { title?, isAnswered?, tagSlugs? })` | `PATCH /discussions/:id` | author or ADMIN; edit title, answered flag, and/or tag slugs (max 5) |
 
 ### Notifications
 

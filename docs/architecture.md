@@ -16,16 +16,18 @@ Frontend-only view of Kernel (`dev-blog`). The backend is the separate Express/P
 ```
 AppTheme
 └── AppLinkProvider
-    └── SessionProvider
-        └── FollowProvider
-            └── Suspense (ShellSkeleton)
-                └── SiteShell
-                    └── {children}
-                    └── ToastViewport
+    └── BannerPopupProvider
+        └── SessionProvider
+            └── FollowProvider
+                └── Suspense (ShellSkeleton)
+                    └── SiteShell
+                        └── {children}
+                        └── ToastViewport
 ```
 
 - `AppTheme` (`src/components/theme-provider.tsx`): wraps Astryx `Theme` with the `kernel` theme from `src/astryx-themes.ts`; tracks `light | dark | system` in `localStorage` key `kernel-color-mode`, mirrors resolved mode to `document.documentElement.dataset.theme`, and exposes `useColorMode()`.
 - `AppLinkProvider` (`src/components/link-provider.tsx`): supplies Next `Link` to Astryx through a shim that drops Astryx's `to` prop before rendering, preventing hydration noise.
+- `BannerPopupProvider` (`src/components/banner-popups.tsx`): context provider for banner popups (`info | success | warning | error` via Astryx `Banner`); renders a fixed top-right stack, auto-dismisses info/success after 5s, warning/error stay until dismissed. Exposes `useBannerPopup()`, `useBannerSuccess()`, `useBannerError()`.
 - `SessionProvider` (`src/components/session.tsx`): authentication state, bookmark and reading-history state, shared `toggleBookmark` / `addToHistory` / `isBookmarked`.
 - `FollowProvider` (`src/components/session.tsx`): in-memory `Set` of followed handles with optimistic `followProfile` / `unfollowProfile` calls and rollback on failure. Not persisted; resets on reload.
 - `SiteShell` (`src/components/site-shell.tsx`): top nav, collapsible desktop sidebar, mobile tab bar, notifications popover, account menu, command palette, and sign-in dialog listener for `window` event `devblog:signin`.
@@ -45,7 +47,7 @@ Setup CSS is imported in `src/app/globals.css`: Tailwind layers plus `@astryxdes
 | `/discussions` | `src/app/discussions/page.tsx` | Client | `listDiscussions`, `createDiscussion` |
 | `/discussions/[id]` | `src/app/discussions/[id]/page.tsx` | Client | `getDiscussion`, `createDiscussionReply` |
 | `/settings` | `src/app/settings/settings-client.tsx` | Client | `updateMe`, avatar upload helpers, `logout` |
-| `/admin` | `src/app/admin/admin-client.tsx` + `src/app/admin/tabs/*` | Client, admin-gated UI, tabbed (Overview/Users/Posts/Discussions/Tags/Images/Audit); one module per tab under `tabs/` | `getAdminStats`, `listUsers`, `updateUser`, `revokeUserSessions`, `listAdminPosts`, `updatePost`, `deletePost`, `listDiscussions`, `updateDiscussion`, `setDiscussionAnswered`, `deleteDiscussion`, `listTags`, `createTag`, `updateTag`, `deleteTag`, `listImages`, `deleteImage`, `listAuditEvents` |
+| `/admin` | `src/app/admin/admin-client.tsx` + `src/app/admin/tabs/*` | Client, admin-gated UI, tabbed (Overview/Users/Posts/Discussions/Tags/Images/Audit); one module per tab under `tabs/`; shared `SearchInput`/`ActionTooltip`/`BulkDeleteBar`/`PaginationControls` in `tabs/helpers.tsx`; row selection + bulk delete, debounced search, confirm dialogs, banner popups | `getAdminStats`, `listUsers`, `updateUser`, `revokeUserSessions`, `listAdminPosts`, `updatePost`, `deletePost`, `bulkDeletePosts`, `listDiscussions`, `updateDiscussion`, `setDiscussionAnswered`, `deleteDiscussion`, `bulkDeleteDiscussions`, `listTags`, `createTag`, `updateTag`, `deleteTag`, `bulkDeleteTags`, `listImages`, `deleteImage`, `bulkDeleteImages`, `listAuditEvents` |
 | `/api/proxy/[...path]` | `src/app/api/proxy/[...path]/route.ts` | Route Handler | Forwards to `BACKEND_URL` |
 
 Server-rendered routes fetch directly from `BACKEND_URL` through `src/lib/api.ts` (relative URLs cannot be fetched on the server). `post/[slug]` and `profile/[handle]` explicitly opt out of instant navigation with `export const instant = false`.

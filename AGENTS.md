@@ -48,9 +48,11 @@ src/
     write/                /write — article editor (page.tsx + write-client.tsx)
     discussions/          /discussions + /discussions/[id] — client pages using @/lib/api
     settings/             /settings — account settings (page.tsx + settings-client.tsx)
-    admin/                /admin — client admin dashboard, users, audit log
+    admin/                /admin — client admin dashboard (tabs: overview/users/posts/discussions/tags/images/audit;
+                          tabs/helpers.tsx holds SearchInput, ActionTooltip, BulkDeleteBar, PaginationControls, useDebouncedValue)
   components/             site-shell, home-view, home-rail, post-card, session,
-                          theme-provider, link-provider, logo, mobile-tab-bar, eyebrow,
+                          theme-provider, link-provider, banner-popups (BannerPopupProvider + useBannerPopup/
+                          useBannerSuccess/useBannerError), logo, mobile-tab-bar, eyebrow,
                           auth-form, article-cover, page-heading
   components/ui/          PopupModal, badge, button, form, input, label,
                           navigation-menu, sheet, sidebar-nav-item
@@ -89,16 +91,16 @@ components.json           shadcn config (untracked)
 Fetch client. Browser base URL is `/api/proxy` (same-origin proxy to server-only `BACKEND_URL`); server base URL is `BACKEND_URL` (default `http://localhost:3000/api`). Access token is stored in memory and `localStorage` (`devblog_access_token`), sent as `Authorization: Bearer`. Bookmarks (`devblog_bookmarks`) and history (`devblog_history`) live in `localStorage`.
 
 Auth: `authLogin`, `authRegister`, `authMe`, `authRefresh` (unused), `authLogout`
-Posts: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `togglePostReaction`, `searchPosts`, `getTrendingTags`, `getTrendingTopics`, `getPopularDevelopers`, `getWeeklyHighlights`
-Tags: `listTags`, `getTag`, `searchTags`
+Posts: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `bulkDeletePosts`, `togglePostReaction`, `searchPosts`, `getTrendingTags`, `getTrendingTopics`, `getPopularDevelopers`, `getWeeklyHighlights`, `listAdminPosts` (admin listing incl. drafts, `q` search)
+Tags: `listTags` (`q` search), `getTag`, `searchTags`, `createTag`, `updateTag`, `deleteTag`, `bulkDeleteTags`
 Profiles & Users: `getProfile`, `followProfile`, `unfollowProfile`, `searchProfiles`, `updateMe`, `updateUser`, `listUsers`, `revokeUserSessions`
 Admin/Audit: `getAdminStats`, `listAuditEvents`
 Comments: `listComments`, `createComment`, `toggleCommentReaction`
-Uploads: `presignImage`, `confirmImage`, `getImageContentUrl` (unused)
-Discussions: `listDiscussions`, `getDiscussion`, `createDiscussion`, `createDiscussionReply`, `searchDiscussions`
+Uploads: `presignImage`, `confirmImage`, `getImageContentUrl` (unused), `listImages` (`q` search), `deleteImage`, `bulkDeleteImages`
+Discussions: `listDiscussions` (`q` search), `getDiscussion`, `createDiscussion`, `createDiscussionReply`, `searchDiscussions`, `deleteDiscussion`, `bulkDeleteDiscussions`, `setDiscussionAnswered`, `updateDiscussion` (title/tagSlugs/isAnswered)
 Notifications: `listNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `deleteNotification`
 
-Types exported: `Author`, `Post`, `Comment`, `PresignedImage`, `AdminUser`, `AdminStats`, `AuditEvent`, `NotificationItem`.
+Types exported: `Author`, `Post`, `Comment`, `PresignedImage`, `AdminUser`, `AdminStats`, `AuditEvent`, `NotificationItem`, `DiscussionItem`, `ImageItem`, `TagItem`.
 
 ## Content utilities (`src/lib/content.ts`)
 
@@ -125,11 +127,11 @@ Frontend docs live in `docs/` (`README.md`, `architecture.md`, `api-client.md`, 
 ## Known issues
 
 - Auth talks to the cookie-based backend through the `/api/proxy/*` route, which requires `BACKEND_URL` set in the hosting environment (e.g. Vercel). Locally it defaults to `http://localhost:3000/api`.
-- Backend `/posts/me` route is reachable (defined before `/:slug` in `src/posts/router.js`).
+- Backend literal routes (`/posts/me`, `/posts/admin/all`, and every `DELETE .../bulk`) must stay defined before their param routes (`/:slug`, `/:id`) in `blog-backend/src/{posts,discussions,tags,upload}/router.js` (Express matches in declaration order; otherwise the literal is treated as an id/slug and the handler throws "Invalid id").
 - `SessionProvider` restores sessions with `authMe()`; `authRefresh` is not wired in, so expired access tokens force re-login.
 - Admin route guards are UI-only; the backend must keep enforcing `ADMIN`/permissions on `/users`, `/admin/stats`, and `/audit`.
 - Upload image persistence differs: article covers send `coverSeed` (backend expands with `IMAGE_DNS`), profile avatar/cover store `storagePath`, and site-settings avatar stores `https://wmsos.dpdns.org/<storagePath>`. `getImageContentUrl` is exported but unused.
-- `createPost` accepts `coverSeed`/`coverAlt`; `updatePost`/`deletePost` are exported by the client but no edit/delete article UI calls them yet.
+- `createPost` accepts `coverSeed`/`coverAlt`; `updatePost`/`deletePost`/`bulkDeletePosts` are wired into the admin dashboard (Posts tab edit/delete/bulk-delete), but there is no author-facing edit/delete article UI yet.
 
 <!-- ASTRYX:START -->
 Astryx v0.7.17 · 174 components

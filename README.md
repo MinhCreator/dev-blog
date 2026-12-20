@@ -20,7 +20,7 @@ The frontend consumes the separate **Kernel Blog API** backend (`blog-backend/`,
 - **Write** — Markdown editor (`@uiw/react-markdown-editor` / CodeMirror) with live preview, cover upload, tag selection, local draft autosave indicator, publish.
 - **Profiles** — cover and avatar upload, follow/unfollow, articles/bookmarks/about tabs, stats, 12-week publishing activity, social links.
 - **Settings** — per-field profile editing, avatar upload, notification preference toggle, sign out.
-- **Admin** (`/admin`, role-gated) — tabbed dashboard: overview stat tiles, user management (search, role, active, revoke sessions), post management (status filter, edit, delete, incl. drafts), discussion management (answered filter, edit title, mark answered/reopen, delete), tag management (create, edit, delete), image management (status filter, delete), paginated audit log.
+- **Admin** (`/admin`, role-gated) — tabbed dashboard: overview stat tiles, user management (search, role, active, revoke sessions), post management (status filter, search, edit, delete incl. drafts, bulk delete), discussion management (answered filter, search, edit title/tags, mark answered/reopen, delete, bulk delete), tag management (search, create, edit, delete, bulk delete), image management (status filter, search, thumbnail preview, delete, bulk delete), paginated audit log (action search); debounced search bars, row-selection checkboxes, hover tooltips on actions, confirm dialogs on destructive actions, banner popups for feedback, and go-to-page pagination.
 - **Shell** — responsive navigation, collapsible desktop sidebar, mobile top nav + fixed bottom tab bar, command palette (`⌘K` / `Ctrl+K`), notifications popover with unread state and 60s polling, light/dark/system theme toggle.
 - **Image uploads** — presigned direct-to-R2 upload flow (`presignImage` → XHR PUT with progress → `confirmImage`) for article covers, avatars, and profile covers.
 
@@ -66,9 +66,10 @@ dev-blog/
 │   │   ├── settings/           # /settings — profile, notifications, account
 │   │   └── admin/              # /admin — role-gated tabbed dashboard
 │   │       ├── admin-client.tsx  # Entry: admin gates + dashboard shell (tabs, stats)
-│   │       └── tabs/           # One module per tab: overview, users, posts, discussions, tags, images, audit + helpers.tsx
+│   │       └── tabs/           # One module per tab: overview, users, posts, discussions, tags, images, audit + helpers.tsx (SearchInput, ActionTooltip, BulkDeleteBar, PaginationControls, useDebouncedValue)
 │   ├── components/             # Shared UI components
 │   │   ├── site-shell.tsx      # App shell: nav, sidebar, notifications, command palette, auth dialog
+│   │   ├── banner-popups.tsx   # BannerPopupProvider + useBannerPopup/useBannerSuccess/useBannerError (Astryx Banner)
 │   │   ├── home-view.tsx       # Feed layout (featured, tabs, pagination, empty states)
 │   │   ├── home-rail.tsx       # Right rail: topics, people to follow, popular developers, digest
 │   │   ├── post-card.tsx       # Post preview row
@@ -145,13 +146,13 @@ Fetch client using Zod-defined types/schemas (`Author`, `Post`, `Comment`) in `s
 - Access token stored in memory and `localStorage` (`devblog_access_token`), sent as `Authorization: Bearer`. Bookmarks (`devblog_bookmarks`) and reading history (`devblog_history`) persist in `localStorage`; session hydrates via `authMe()`.
 
 - **Auth**: `authLogin`, `authRegister`, `authMe`, `authRefresh` (unused by session provider), `authLogout`
-- **Posts**: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `togglePostReaction`, `searchPosts`, `getTrendingTags`, `getTrendingTopics`, `getPopularDevelopers`, `getWeeklyHighlights`, `listAdminPosts` (admin listing incl. drafts)
-- **Tags**: `listTags`, `getTag`, `searchTags`, `createTag`, `updateTag`, `deleteTag`
+- **Posts**: `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `bulkDeletePosts`, `togglePostReaction`, `searchPosts`, `getTrendingTags`, `getTrendingTopics`, `getPopularDevelopers`, `getWeeklyHighlights`, `listAdminPosts` (admin listing incl. drafts, `q` search)
+- **Tags**: `listTags` (`q` search), `getTag`, `searchTags`, `createTag`, `updateTag`, `deleteTag`, `bulkDeleteTags`
 - **Profiles & Users**: `getProfile`, `followProfile`, `unfollowProfile`, `searchProfiles`, `updateMe`, `updateUser`, `listUsers`, `revokeUserSessions`
 - **Admin/Audit**: `getAdminStats`, `listAuditEvents`
 - **Comments**: `listComments`, `createComment`, `toggleCommentReaction`
-- **Uploads**: `presignImage`, `confirmImage`, `getImageContentUrl` (exported, currently unused), `listImages`, `deleteImage`
-- **Discussions**: `listDiscussions`, `getDiscussion`, `createDiscussion`, `createDiscussionReply`, `searchDiscussions`, `deleteDiscussion`, `setDiscussionAnswered`, `updateDiscussion`
+- **Uploads**: `presignImage`, `confirmImage`, `getImageContentUrl` (exported, currently unused), `listImages` (`q` search), `deleteImage`, `bulkDeleteImages`
+- **Discussions**: `listDiscussions` (`q` search), `getDiscussion`, `createDiscussion`, `createDiscussionReply`, `searchDiscussions`, `deleteDiscussion`, `bulkDeleteDiscussions`, `setDiscussionAnswered`, `updateDiscussion` (title/tagSlugs/isAnswered)
 - **Notifications**: `listNotifications`, `markNotificationRead`, `markAllNotificationsRead`, `deleteNotification`
 
 Types exported: `Author`, `Post`, `Comment`, `PresignedImage`, `AdminUser`, `AdminStats`, `AuditEvent`, `NotificationItem`, `DiscussionItem`, `ImageItem`, `TagItem`.
@@ -234,7 +235,7 @@ It has its own `AGENTS.md`, `README.md`, `package.json`, `prisma/schema.prisma`,
 
 - `/api/proxy/*` requires `BACKEND_URL` in the runtime environment (e.g. Vercel). If unset or unreachable, the proxy returns `500 { error: "Backend not configured" }` or the request fails; client pages render their load-error empty states.
 - Backend response latency: the deployed Vercel function currently runs in `iad1` while Supabase PostgreSQL is in `ap-southeast-1`; combined with Postgres-backed rate-limit increments, warm API reads take ~1.0–1.8s and cold starts ~2.4–3.4s. Colocating the function and DB removes most of the warm latency (see Deployment).
-- Backend `/posts/me` and `/posts/admin/all` routes must stay defined before `/:slug` in `blog-backend/src/posts/router.js` (Express matches in declaration order).
+- Backend literal routes (`/posts/me`, `/posts/admin/all`, and every `DELETE .../bulk`) must stay defined before their param routes (`/:slug`, `/:id`, `/:slug`) in `blog-backend/src/{posts,discussions,tags,upload}/router.js` (Express matches in declaration order; otherwise the literal is treated as an id/slug and the handler throws "Invalid id").
 - Upload persistence currently differs by surface: article covers send `coverSeed` (backend expands with `IMAGE_DNS`), profile uploads store `storagePath`, and the settings avatar stores `https://wmsos.dpdns.org/<storagePath>`. Keep this in mind if the backend image host changes.
 
 ---

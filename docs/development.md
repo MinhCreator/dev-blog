@@ -55,7 +55,7 @@ There is no frontend test suite currently. Use `bun lint` and `bunx tsc --noEmit
 ## Code map
 
 - `src/app/`: routes, route metadata, page client components, `/api/proxy` handler.
-- `src/components/`: shell, feed, cards, covers, auth, session/follow providers, theme/link providers.
+- `src/components/`: shell, feed, cards, covers, auth, session/follow providers, theme/link providers, banner popups (`banner-popups.tsx`: `BannerPopupProvider` + `useBannerPopup`/`useBannerSuccess`/`useBannerError`).
 - `src/components/ui/`: local shadcn-style primitives (`PopupModal`, badge, button, form, input, label, navigation-menu, sheet, sidebar-nav-item).
 - `src/lib/api.ts`: all backend calls, Zod schemas, exported types.
 - `src/lib/content.ts`: `formatDate`, `coverUrl`; `src/lib/format.ts`: compact numbers/pluralize; `src/lib/search.ts`: Astryx typeahead sources; `src/lib/searchParams.ts`: `matchesHref` / `useMatchedParams`; `src/lib/strengthChecker.ts`: password requirements; `src/lib/utils.ts`: `cn()`.
